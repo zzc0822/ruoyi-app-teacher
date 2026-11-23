@@ -2,7 +2,8 @@
   <view class="page-container">
     <!-- 头部学生卡片 -->
     <view class="header-card">
-      <image class="header-avatar" :src="stu.photo || '/static/images/default-avatar.png'" mode="aspectFill"></image>
+      <image v-if="stu.photo && !photoError" class="header-avatar" :src="stuPhotoUrl(stu.photo)" mode="aspectFill" @error="photoError = true"></image>
+      <view v-else class="header-avatar header-avatar-fallback">{{ (stu.studentName || '-').substring(0, 1) }}</view>
       <view class="header-info">
         <view class="header-name-row">
           <text class="header-name">{{ stu.studentName || '-' }}</text>
@@ -40,6 +41,10 @@
           <text class="info-value">{{ stu.studentName || '-' }}</text>
         </view>
         <view class="info-row">
+          <text class="info-label">英文名</text>
+          <text class="info-value">{{ stu.englishName || '-' }}</text>
+        </view>
+        <view class="info-row">
           <text class="info-label">性别</text>
           <text class="info-value">{{ formatGender(stu.gender) }}</text>
         </view>
@@ -49,7 +54,7 @@
         </view>
         <view class="info-row">
           <text class="info-label">政治面貌</text>
-          <text class="info-value">{{ stu.zzmmName || stu.zzmm || '-' }}</text>
+          <text class="info-value">{{ zzmmText(stu) }}</text>
         </view>
         <view class="info-row">
           <text class="info-label">学籍状态</text>
@@ -73,15 +78,27 @@
         </view>
         <view class="info-row">
           <text class="info-label">培养层次</text>
-          <text class="info-value">{{ stu.pycc || '-' }}</text>
+          <text class="info-value">{{ dictLabel(pyccOptions, stu.pycc) }}</text>
         </view>
         <view class="info-row">
           <text class="info-label">校区</text>
-          <text class="info-value">{{ stu.campus || '-' }}</text>
+          <text class="info-value">{{ dictLabel(campusOptions, stu.campus) }}</text>
         </view>
         <view class="info-row">
           <text class="info-label">手机号</text>
           <text class="info-value">{{ stu.phone || '-' }}</text>
+        </view>
+        <view class="info-row">
+          <text class="info-label">邮箱</text>
+          <text class="info-value" selectable>{{ stu.email || '-' }}</text>
+        </view>
+        <view class="info-row">
+          <text class="info-label">辅导员</text>
+          <text class="info-value">{{ stu.counselorName || '-' }}</text>
+        </view>
+        <view class="info-row">
+          <text class="info-label">辅导员电话</text>
+          <text class="info-value" selectable>{{ stu.counselorPhone || '-' }}</text>
         </view>
       </view>
 
@@ -178,10 +195,14 @@ export default {
       xh: '',
       stu: {},
       fullAccess: false,
+      photoError: false,
       activeTab: 0,
       tabs: ['基本信息', '家庭信息', '个人信息'],
       mzOptions: [],
-      xjztOptions: []
+      xjztOptions: [],
+      zzmmOptions: [],
+      pyccOptions: [],
+      campusOptions: []
     }
   },
   onLoad(options) {
@@ -201,16 +222,36 @@ export default {
         const options = (res.data || []).map(d => ({ label: d.dictLabel, value: d.dictValue }))
         if (options.length) this.xjztOptions = options
       }).catch(() => {})
+      getDicts('sys_zzmm').then(res => {
+        const options = (res.data || []).map(d => ({ label: d.dictLabel, value: d.dictValue }))
+        if (options.length) this.zzmmOptions = options
+      }).catch(() => {})
+      getDicts('base_pycc').then(res => {
+        const options = (res.data || []).map(d => ({ label: d.dictLabel, value: d.dictValue }))
+        if (options.length) this.pyccOptions = options
+      }).catch(() => {})
+      getDicts('base_campus').then(res => {
+        const options = (res.data || []).map(d => ({ label: d.dictLabel, value: d.dictValue }))
+        if (options.length) this.campusOptions = options
+      }).catch(() => {})
+    },
+    dictLabel(options, value) {
+      if (value == null || value === '') return '-'
+      const key = String(value).trim()
+      const hit = options.find(o => String(o.value) === key)
+      return hit ? hit.label : value
+    },
+    zzmmText(stu) {
+      if (!stu) return '-'
+      return stu.zzmmName || this.dictLabel(this.zzmmOptions, stu.zzmmEff || stu.zzmm)
     },
     nzText(nz) {
       if (!nz) return '-'
-      const hit = this.mzOptions.find(o => o.value === nz)
-      return hit ? hit.label : nz
+      return this.dictLabel(this.mzOptions, nz)
     },
     xjztText(xjzt) {
       if (!xjzt) return '-'
-      const hit = this.xjztOptions.find(o => o.value === xjzt)
-      return hit ? hit.label : xjzt
+      return this.dictLabel(this.xjztOptions, xjzt)
     },
     loadDetail() {
       uni.showLoading({ title: '加载中' })
@@ -232,6 +273,11 @@ export default {
     },
     switchTab(index) {
       this.activeTab = index
+    },
+    stuPhotoUrl(photo) {
+      if (!photo) return ''
+      if (photo.startsWith('http')) return photo
+      return require('@/config.js').baseUrl + photo
     },
     formatGender(gender) {
       const val = gender == null ? '' : String(gender).trim()
@@ -268,6 +314,18 @@ export default {
   border-radius: 50%;
   border: 4rpx solid rgba(255, 255, 255, 0.3);
   background: #eee;
+  flex-shrink: 0;
+}
+
+.header-avatar-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  color: #fff;
+  font-size: 52rpx;
+  font-weight: bold;
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .header-info {

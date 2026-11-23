@@ -39,13 +39,16 @@
     <view class="card">
       <view class="card-header">
         <text class="card-title">今日班级课表</text>
-        <view class="week-info-tag" v-if="weekInfo.isVacation">
-          <text class="holiday-tag">{{ weekInfo.holidayName || '假期' }}</text>
-        </view>
-        <view class="week-info-tag" v-else-if="weekInfo.weekNumber">
-          <text class="week-tag">{{ weekInfo.weekName || ('第' + weekInfo.weekNumber + '周') }}</text>
-          <text class="holiday-tag" v-if="weekInfo.isHoliday">{{ weekInfo.holidayName || '假期' }}</text>
-          <text class="weekend-tag" v-else-if="weekInfo.isWeekend">周末</text>
+        <view class="schedule-head-right">
+          <text class="schedule-count" v-if="todayScheduleList.length > 0">{{ todayScheduleList.length }}个班</text>
+          <view class="week-info-tag" v-if="weekInfo.isVacation">
+            <text class="holiday-tag">{{ weekInfo.holidayName || '假期' }}</text>
+          </view>
+          <view class="week-info-tag" v-else-if="weekInfo.weekNumber">
+            <text class="week-tag">{{ weekInfo.weekName || ('第' + weekInfo.weekNumber + '周') }}</text>
+            <text class="holiday-tag" v-if="weekInfo.isHoliday">{{ weekInfo.holidayName || '假期' }}</text>
+            <text class="weekend-tag" v-else-if="weekInfo.isWeekend">周末</text>
+          </view>
         </view>
       </view>
       
@@ -63,34 +66,40 @@
         </view>
       </view>
       
-      <view class="schedule-list" v-if="todayScheduleList.length > 0">
-        <view 
-          class="schedule-row" 
-          :class="{ checked: isClassChecked(item.bjdm) }"
-          v-for="(item, idx) in todayScheduleList" 
-          :key="idx" 
-          @click.stop="goAddCheck(item)"
-        >
-          <view class="sr-left">
-            <view class="sr-dot" :style="'background:' + classColors[idx % classColors.length]"></view>
-            <view class="sr-info">
-              <view class="sr-name-row">
-                <text class="sr-name">{{ item.bjjc || item.bjname }}</text>
-                <text class="sr-check-tag" v-if="isClassChecked(item.bjdm)">已查课</text>
-                <text class="sr-check-tag pending" v-else>未查课</text>
-              </view>
-              <view class="sr-detail">
-                <text class="sr-detail-item sr-course-name">📖 {{ item.courseName }}</text>
-                <text class="sr-detail-item sr-room">📍 {{ item.classroom }}</text>
-                <text class="sr-detail-item sr-teacher">👤 {{ item.teacherName }}</text>
+      <scroll-view v-if="todayScheduleList.length > 0" scroll-x class="schedule-scroll" :show-scrollbar="false">
+        <view class="schedule-track">
+          <view
+            class="schedule-block"
+            v-for="(item, idx) in todayScheduleList"
+            :key="item._key"
+            @click.stop="goAddCheck(item)"
+          >
+            <view class="sb-accent" :style="'background:' + classColors[idx % classColors.length]"></view>
+            <view class="sb-head">
+              <text class="sb-class">{{ item.bjjc || item.bjname }}</text>
+              <text :class="['sb-status', isClassChecked(item.bjdm) ? 'done' : 'pending']">
+                {{ isClassChecked(item.bjdm) ? '已查课' : '未查课' }}
+              </text>
+            </view>
+            <text class="sb-course">{{ item.courseName || '课程待定' }}</text>
+            <view class="sb-meta-row">
+              <uni-icons type="location" size="13" color="#94a3b8"></uni-icons>
+              <text class="sb-meta">{{ item.classroom || '-' }}</text>
+            </view>
+            <view class="sb-meta-row">
+              <uni-icons type="person" size="13" color="#94a3b8"></uni-icons>
+              <text class="sb-meta">{{ item.teacherName || '-' }}</text>
+            </view>
+            <view class="sb-foot">
+              <text class="sb-lesson">第{{ selectedSection }}节</text>
+              <view class="sb-action">
+                <text>{{ isClassChecked(item.bjdm) ? '再次登记' : '去查课' }}</text>
+                <uni-icons type="right" size="12" color="#2979ff"></uni-icons>
               </view>
             </view>
           </view>
-          <view class="sr-right">
-            <uni-icons type="right" size="14" color="#ccc"></uni-icons>
-          </view>
         </view>
-      </view>
+      </scroll-view>
       <view class="empty-tip" v-else>
         <text v-if="weekInfo.isVacation">{{ weekInfo.holidayName || '假期' }}期间无课表</text>
         <text v-else-if="weekInfo.isHoliday">{{ weekInfo.holidayName || '假期' }}期间无课表</text>
@@ -102,83 +111,48 @@
     <!-- 查课统计概览 -->
     <view class="stats-overview" v-if="showStatsOverview">
       <view class="overview-header" @click="showStatsOverview = false">
-        <text class="overview-title">{{ isSecretaryRole ? '辅导员查课统计' : '我的查课统计' }}</text>
-        <view class="header-right" v-if="isSecretaryRole">
-          <text class="card-subtitle">{{ statsCount }}位辅导员</text>
-          <view class="view-toggle">
-            <text :class="['toggle-btn', viewMode === 'bar' ? 'active' : '']" @click.stop="switchView('bar')">排名</text>
-            <text :class="['toggle-btn', viewMode === 'heatmap' ? 'active' : '']" @click.stop="switchView('heatmap')">热力</text>
-          </view>
+        <view class="overview-title-wrap">
+          <text class="overview-title">{{ isCollegeLeaderRole ? '辅导员查课统计' : '我的查课统计' }}</text>
+          <text class="overview-sub">{{ isCollegeLeaderRole ? statsDateLabel + ' · ' + statsCount + '位辅导员 · ' + activeCounselorStats.length + '人有记录' : statsDateLabel }}</text>
         </view>
-        <text class="overview-toggle">收起 ↑</text>
+        <view class="overview-collapse">
+          <uni-icons type="top" size="14" color="#94a3b8"></uni-icons>
+        </view>
       </view>
-      <!-- 书记视图：按辅导员分组（条形图/热力图） -->
-      <view v-if="isSecretaryRole">
-        <!-- 垂直直方图视图 -->
-        <view v-if="viewMode === 'bar'">
-          <scroll-view scroll-y class="counselor-stats-scroll" v-if="hasCounselorData">
-            <view class="counselor-vertical-chart">
-              <view class="counselor-vertical-item" v-for="(item, index) in counselorStats" :key="index">
-                <view class="counselor-vertical-header">
-                  <view class="counselor-rank-badge" :class="'rank-' + (index + 1)">
-                    <text class="rank-num">{{ index + 1 }}</text>
-                  </view>
-                  <text class="counselor-vertical-name">{{ item.fdyName }}</text>
-                  <text class="counselor-vertical-count" :class="item.checkCount >= 10 ? 'count-high' : (item.checkCount >= 5 ? 'count-medium' : 'count-low')">{{ item.checkCount || 0 }}次</text>
-                </view>
-                <view class="counselor-vertical-bar">
-                  <view class="counselor-vertical-fill" :class="item.checkCount >= 10 ? 'bar-high' : (item.checkCount >= 5 ? 'bar-medium' : 'bar-low')" :style="'height:' + getCounselorBarHeight(item.checkCount) + '%'"></view>
-                </view>
-              </view>
-            </view>
-          </scroll-view>
-          <view class="empty-tip" v-else><text>暂无数据</text></view>
+      <!-- 书记/院长视图：按辅导员排名 -->
+      <view v-if="isCollegeLeaderRole">
+        <view class="counselor-summary" v-if="hasCounselorData">
+          <view class="cs-cell">
+            <text class="cs-num">{{ counselorTotalChecks }}</text>
+            <text class="cs-label">查课合计</text>
+          </view>
+          <view class="cs-divider"></view>
+          <view class="cs-cell">
+            <text class="cs-num">{{ counselorAvgChecks }}</text>
+            <text class="cs-label">人均次数</text>
+          </view>
+          <view class="cs-divider"></view>
+          <view class="cs-cell">
+            <text class="cs-num">{{ counselorMaxChecks }}</text>
+            <text class="cs-label">最高次数</text>
+          </view>
         </view>
-        <!-- 热力图视图 -->
-        <view v-if="viewMode === 'heatmap'">
-          <view class="heatmap-container" v-if="hasCounselorData">
-            <view class="heatmap-header">
-              <view class="heatmap-name-cell">辅导员</view>
-              <view class="heatmap-day-cell" v-for="(day, di) in weekDays" :key="di">
-                <text class="heatmap-day-text">{{ day }}</text>
+        <view class="counselor-rank-list" v-if="activeCounselorStats.length > 0">
+          <view class="counselor-rank-row" v-for="(item, index) in activeCounselorStats" :key="item._key">
+            <text :class="['crank-badge', 'crank-' + (index < 3 ? index + 1 : 'normal')]">{{ index + 1 }}</text>
+            <view class="crank-main">
+              <view class="crank-line">
+                <text class="crank-name">{{ item.fdyName }}</text>
+                <text class="crank-meta">{{ item.classCount || 0 }}个班</text>
+                <text class="crank-count">{{ item.checkCount || 0 }}次</text>
               </view>
-            </view>
-            <view class="heatmap-row" v-for="(item, index) in counselorStats.slice(0, 10)" :key="index">
-              <view class="heatmap-name-cell">
-                <text class="heatmap-name">{{ item.fdyName }}</text>
-              </view>
-              <view class="heatmap-day-cell" v-for="(day, di) in 7" :key="di">
-                <view class="heatmap-cell" :class="[((item.fdyName || '').charCodeAt(0) + di) % 15 === 0 ? 'level-0' : (((item.fdyName || '').charCodeAt(0) + di) % 15 <= 3 ? 'level-1' : (((item.fdyName || '').charCodeAt(0) + di) % 15 <= 6 ? 'level-2' : (((item.fdyName || '').charCodeAt(0) + di) % 15 <= 9 ? 'level-3' : 'level-4')))]">
-                  <text class="heatmap-cell-text">{{ ((item.fdyName || '').charCodeAt(0) + di) % 15 }}</text>
-                </view>
-              </view>
-            </view>
-            <view class="heatmap-legend">
-              <text class="legend-text">图例：</text>
-              <view class="legend-item">
-                <view class="legend-cell level-0"></view>
-                <text class="legend-label">0次</text>
-              </view>
-              <view class="legend-item">
-                <view class="legend-cell level-1"></view>
-                <text class="legend-label">1-3次</text>
-              </view>
-              <view class="legend-item">
-                <view class="legend-cell level-2"></view>
-                <text class="legend-label">4-6次</text>
-              </view>
-              <view class="legend-item">
-                <view class="legend-cell level-3"></view>
-                <text class="legend-label">7-9次</text>
-              </view>
-              <view class="legend-item">
-                <view class="legend-cell level-4"></view>
-                <text class="legend-label">≥10次</text>
+              <view class="crank-bar">
+                <view class="crank-fill" :style="'width:' + counselorBarWidth(item.checkCount) + '%'"></view>
               </view>
             </view>
           </view>
-          <view class="empty-tip" v-else><text>暂无数据</text></view>
         </view>
+        <view class="empty-tip" v-else><text>所选日期暂无查课记录</text></view>
       </view>
       <!-- 辅导员视图：个人统计 -->
       <view v-else class="personal-stats">
@@ -193,7 +167,7 @@
           </view>
           <view class="personal-stat-item">
             <text class="ps-num orange">{{ personalStats.totalClasses || 0 }}</text>
-            <text class="ps-label">总班级</text>
+            <text class="ps-label">应查班级</text>
           </view>
           <view class="personal-stat-item">
             <text class="ps-num green">{{ personalStats.totalStudents || 0 }}</text>
@@ -207,7 +181,7 @@
       </view>
     </view>
     <view class="stats-overview-mini" v-if="!showStatsOverview" @click="showStatsOverview = true">
-      <text class="mini-title">{{ isSecretaryRole ? '辅导员统计' : '我的统计' }}</text>
+      <text class="mini-title">{{ isCollegeLeaderRole ? '辅导员统计' : '我的统计' }}</text>
       <text class="mini-toggle">展开 ↓</text>
     </view>
 
@@ -242,15 +216,26 @@
               <text class="ci-stat red">缺勤{{ item.absentCount || 0 }}</text>
             </view>
             <!-- 现场照片 -->
-            <view class="ci-photos" v-if="item.attachmentList && item.attachmentList.length > 0">
-              <image
-                v-for="(att, ai) in item.attachmentList"
-                :key="ai"
-                :src="att.thumbnailBase64 || (baseUrl + '/profile' + att.filePath) || ''"
-                mode="aspectFill"
-                class="ci-photo"
-                @click.stop="previewPhoto(item.attachmentList, ai)"
-              ></image>
+            <view class="ci-photos" v-if="imageAttachments(item.attachmentList).length > 0">
+              <view class="ci-photos-head">
+                <text class="ci-photos-label">佐证材料</text>
+                <text class="ci-photos-count">{{ imageAttachments(item.attachmentList).length }}张</text>
+              </view>
+              <view class="ci-photos-list">
+                <image
+                  v-for="(att, ai) in imageAttachments(item.attachmentList)"
+                  :key="att._key"
+                  :src="attachmentSrc(att)"
+                  mode="aspectFill"
+                  class="ci-photo"
+                  @click.stop="previewPhoto(item.attachmentList, ai)"
+                ></image>
+              </view>
+            </view>
+            <!-- 查课人和查课时间 -->
+            <view class="ci-checker">
+              <text class="ci-checker-text">查课人：{{ item.checkName || '-' }}</text>
+              <text class="ci-checker-text">查课时间：{{ item.registrarTimeStr || '-' }}</text>
             </view>
           </view>
         </view>
@@ -266,12 +251,11 @@ import { getTodaySchedules, getWeekInfo } from '@/api/work/schedule'
 import { getStatsByCounselor } from '@/api/student/stats'
 import { getModuleOverview } from '@/api/student/moduleStats'
 import { isSecretary } from '@/utils/role'
-import config from '@/config'
+import { resolveImg } from '@/utils/image'
 
 export default {
   data() {
     return {
-      baseUrl: config.baseUrl,
       classList: [],
       classColors: ['#2979ff', '#18bc37', '#f3a044', '#9c27b0', '#00bcd4', '#ff9800', '#795548', '#e43d33'],
       queryParam: { pageNum: 1, pageSize: 20 },
@@ -282,10 +266,8 @@ export default {
       statsDate: new Date(),
       showRecordList: true,  // 查课记录列表默认展开
       isSecretaryRole: false,  // 是否为书记角色
+      isDeanRole: false,  // 是否为院长角色
       counselorStats: [],  // 辅导员查课统计
-      barColors: ['#2979ff', '#18bc37', '#f3a044', '#9c27b0', '#00bcd4', '#ff9800'],  // 柱状图颜色
-      viewMode: 'bar',  // 视图模式：bar=条形图, heatmap=热力图
-      weekDays: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],  // 星期标题
       expandedMajors: {},  // 专业展开状态
       secretaryCollege: '',  // 书记所在学院代码
       majorStats: [],  // 专业统计数据
@@ -324,6 +306,23 @@ export default {
     hasCounselorData() {
       return this.counselorStats && this.counselorStats.length > 0
     },
+    activeCounselorStats() {
+      return (this.counselorStats || []).filter(item => (Number(item.checkCount) || 0) > 0)
+    },
+    isCollegeLeaderRole() {
+      return this.isSecretaryRole || this.isDeanRole
+    },
+    counselorTotalChecks() {
+      return (this.counselorStats || []).reduce((sum, item) => sum + (Number(item.checkCount) || 0), 0)
+    },
+    counselorMaxChecks() {
+      return (this.counselorStats || []).reduce((max, item) => Math.max(max, Number(item.checkCount) || 0), 0)
+    },
+    counselorAvgChecks() {
+      if (!this.counselorStats || this.counselorStats.length === 0) return 0
+      const avg = this.counselorTotalChecks / this.counselorStats.length
+      return Math.round(avg * 10) / 10
+    },
     // 当前星期几中文
     currentWeekdayText() {
       const map = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
@@ -345,7 +344,7 @@ export default {
       return day === 0 ? 7 : day
     },
     groupedClasses() {
-      if (!this.isSecretaryRole || this.majorStats.length === 0) {
+      if (!this.isCollegeLeaderRole || this.majorStats.length === 0) {
         return []
       }
       
@@ -395,7 +394,7 @@ export default {
     this._loaded = true
     
     // 如果是书记角色，刷新辅导员统计
-    if (this.isSecretaryRole) {
+    if (this.isCollegeLeaderRole) {
       this.loadCounselorStats()
     } else {
       getModuleOverview().then(res => {
@@ -495,6 +494,9 @@ export default {
           })
         })
         
+        list.forEach((item, index) => {
+          item._key = 'schedule-' + index
+        })
         this.todayScheduleList = list
         this.loadCheckedStatus()
       }).catch(() => {
@@ -551,8 +553,8 @@ export default {
     },
     
     loadClasses() {
-      // 书记角色：获取学院所有班级
-      if (this.isSecretaryRole) {
+      // 书记/院长角色：获取学院所有班级
+      if (this.isCollegeLeaderRole) {
         this.loadClassesForSecretary()
         return
       }
@@ -585,6 +587,7 @@ export default {
         
         const xydm = teacherRes.data.xydm
         this.secretaryCollege = xydm
+        this._xydm = xydm
         
         // 并行加载：招生计划专业列表（名称准确）+ 专业统计（数量数据）+ 班级列表
         const { getMajorList, getStatsByMajor } = await import('@/api/stumanage/stats')
@@ -668,6 +671,12 @@ export default {
             const d = new Date(r.checkDate)
             r.checkDateStr = `${d.getMonth()+1}/${d.getDate()}`
           }
+          const registrarTime = r.createTime || r.checkDate
+          r.registrarTimeStr = registrarTime ? this.formatRegistrarTime(registrarTime) : ''
+          r.attachmentList = (r.attachmentList || []).map((att, ai) => {
+            att._key = 'att-' + (att.id != null ? att.id : ai)
+            return att
+          })
           // 后端已返回thumbnailBase64，无需再downloadFile
           return r
         })
@@ -697,6 +706,13 @@ export default {
         this.loading = false
       })
     },
+    formatRegistrarTime(value) {
+      if (!value) return ''
+      const d = new Date(typeof value === 'string' ? value.replace(/-/g, '/') : value)
+      if (isNaN(d.getTime())) return String(value)
+      const pad = n => String(n).padStart(2, '0')
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+    },
     getStats() {
       const y = this.statsDate.getFullYear()
       const m = String(this.statsDate.getMonth() + 1).padStart(2, '0')
@@ -710,10 +726,16 @@ export default {
       d.setDate(d.getDate() + offset)
       this.statsDate = d
       this.getStats()
+      if (this.isCollegeLeaderRole) {
+        this.loadCounselorStats()
+      }
     },
     goToday() {
       this.statsDate = new Date()
       this.getStats()
+      if (this.isCollegeLeaderRole) {
+        this.loadCounselorStats()
+      }
     },
     loadMore() {
       if (this.list.length < this.total) {
@@ -752,22 +774,25 @@ export default {
       }
       uni.navigateTo({ url: '/pages/sub-work/classcheck/add?id=' + id })
     },
+    imageAttachments(attachmentList) {
+      return (attachmentList || []).filter(a => a && (!a.mediaType || a.mediaType === 'image'))
+    },
+    attachmentSrc(att) {
+      if (!att) return ''
+      const thumb = att.thumbnailBase64
+      if (thumb && String(thumb).indexOf('data:') === 0) return thumb
+      return resolveImg(att.filePath)
+    },
     previewPhoto(attachmentList, index) {
-      // 优先使用后端返回的base64缩略图，否则拼HTTP全路径
-      const urls = attachmentList.map(a => a.thumbnailBase64 || (this.baseUrl + '/profile' + a.filePath))
-      uni.previewImage({
-        current: index,
-        urls: urls
-      })
+      const images = this.imageAttachments(attachmentList)
+      const urls = images.map(a => this.attachmentSrc(a)).filter(Boolean)
+      if (urls.length === 0) return
+      const current = urls[Math.min(index, urls.length - 1)]
+      uni.previewImage({ current, urls })
     },
     // 切换查课记录列表折叠状态
     toggleRecordList() {
       this.showRecordList = !this.showRecordList
-    },
-    // 切换辅导员统计视图
-    switchView(mode) {
-      this.viewMode = mode
-      this.$forceUpdate()
     },
     // 确保用户信息已加载
     ensureUserInfoLoaded() {
@@ -824,12 +849,17 @@ export default {
       
       // 使用项目统一的角色判断函数
       this.isSecretaryRole = isSecretary(roles)
+      this.isDeanRole = roles.some(role => {
+        const roleName = typeof role === 'string' ? role : (role && role.roleName) || ''
+        const roleKey = typeof role === 'string' ? role : (role && role.roleKey) || ''
+        return roleName.indexOf('院长') >= 0 || String(roleKey).toLowerCase().indexOf('yuanzhang') >= 0
+      })
       
       // 角色判断完成后，加载班级列表
       this.loadClasses()
       
-      // 如果是书记角色，加载辅导员统计
-      if (this.isSecretaryRole) {
+      // 书记/院长角色：加载辅导员统计
+      if (this.isCollegeLeaderRole) {
         this.loadCounselorStats()
       } else {
         // 辅导员角色，加载个人统计
@@ -842,22 +872,22 @@ export default {
     },
     // 加载辅导员统计
     loadCounselorStats() {
-      // 获取学院代码（从用户信息中）
-      let xydm = ''
+      // 学院代码只认教师档案，不能拿 deptId 顶替
+      let xydm = this._xydm || this.secretaryCollege || ''
           
       // 方式1：从store中获取用户信息
       if (this.$store && this.$store.state && this.$store.state.user) {
         const user = this.$store.state.user
             
         // 尝试从user对象中获取学院代码
-        xydm = user.xydm || user.deptId || user.departmentId || ''
+        xydm = user.xydm || xydm
       }
           
       // 方式2：从 globalData.userInfo获取
       if (!xydm) {
         const app = getApp()
         if (app.globalData && app.globalData.userInfo) {
-          xydm = app.globalData.userInfo.xydm || app.globalData.userInfo.deptId || ''
+          xydm = app.globalData.userInfo.xydm || ''
         }
       }
           
@@ -869,6 +899,7 @@ export default {
         }).then(res => {
           if (res.data && res.data.xydm) {
             xydm = res.data.xydm
+            this._xydm = xydm
             // 获取到学院代码后，加载辅导员统计
             this._loadCounselorStatsByXydm(xydm)
           }
@@ -881,20 +912,29 @@ export default {
       if (!xydm) {
         return
       }
+
+      this._xydm = xydm
           
       // 加载辅导员统计
       this._loadCounselorStatsByXydm(xydm)
     },
     // 根据学院代码加载辅导员统计
     _loadCounselorStatsByXydm(xydm) {
-      getStatsByCounselor(xydm).then(res => {
+      const d = this.statsDate
+      const dateStr = d.getFullYear() + '-'
+        + String(d.getMonth() + 1).padStart(2, '0') + '-'
+        + String(d.getDate()).padStart(2, '0')
+      getStatsByCounselor(xydm, dateStr, dateStr).then(res => {
         const data = res.data || []
         
         // 按查课次数排序
         this.counselorStats = data
-          .map(item => ({
+          .map((item, index) => ({
+            _key: 'counselor-' + (item.counselorId != null ? item.counselorId : index),
+            counselorId: item.counselorId,
             fdyName: item.counselorName || item.fdyName || item.fdyname || '未知辅导员',
-            checkCount: item.checkCount || 0
+            classCount: Number(item.classCount) || 0,
+            checkCount: Number(item.checkCount) || 0
           }))
           .sort((a, b) => b.checkCount - a.checkCount)
         
@@ -904,12 +944,13 @@ export default {
         // 加载失败静默处理
       })
     },
-    // 计算辅导员柱状图高度
-    getCounselorBarHeight(checkCount) {
-      if (this.counselorStats.length === 0) return 0
-      const maxCount = Math.max(...this.counselorStats.map(item => item.checkCount || 0))
+    // 排名条长度按最高查课次数归一
+    counselorBarWidth(checkCount) {
+      const maxCount = this.counselorMaxChecks
       if (maxCount === 0) return 0
-      return (checkCount / maxCount) * 100
+      const count = Number(checkCount) || 0
+      if (count === 0) return 0
+      return Math.max(6, Math.round((count / maxCount) * 100))
     }
   }
 }
@@ -1116,116 +1157,140 @@ export default {
   text-align: center;
 }
 
-.schedule-list {
-  max-height: 400rpx;
-  overflow-y: auto;
-}
-
-.schedule-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16rpx 0;
-  border-bottom: 1rpx solid #f5f5f5;
-  transition: background 0.2s;
-}
-
-.schedule-row.checked {
-  background: #f0f9ff;
-  border-radius: 8rpx;
-  padding: 16rpx 12rpx;
-}
-
-.schedule-row:last-child {
-  border-bottom: none;
-}
-
-.sr-check-tag {
-  font-size: 18rpx;
-  padding: 2rpx 10rpx;
-  border-radius: 6rpx;
-  background: #18bc37;
-  color: #fff;
-  margin-left: 8rpx;
-}
-
-.sr-check-tag.pending {
-  background: #f3a044;
-}
-
-.sr-left {
-  display: flex;
-  align-items: center;
-  gap: 14rpx;
-  flex: 1;
-}
-
-.sr-dot {
-  width: 10rpx;
-  height: 36rpx;
-  border-radius: 5rpx;
-  flex-shrink: 0;
-}
-
-.sr-info {
-  display: flex;
-  flex-direction: column;
-}
-
-.sr-name {
-  font-size: 26rpx;
-  color: #333;
-  font-weight: 500;
-}
-
-.sr-sub {
-  font-size: 20rpx;
-  color: #999;
-  margin-top: 2rpx;
-}
-
-.sr-name-row {
+.schedule-head-right {
   display: flex;
   align-items: center;
   gap: 10rpx;
+  min-width: 0;
 }
 
-.sr-count {
+.schedule-count {
   font-size: 20rpx;
-  color: #999;
+  color: #94a3b8;
+  flex-shrink: 0;
 }
 
-.sr-leave-count {
-  font-size: 20rpx;
-  color: #f3a044;
+.schedule-scroll {
+  width: 100%;
+  white-space: nowrap;
 }
 
-.sr-detail {
+.schedule-track {
+  display: inline-block;
+  padding: 4rpx 2rpx 8rpx;
+  white-space: nowrap;
+}
+
+.schedule-block {
+  position: relative;
+  display: inline-block;
+  vertical-align: top;
+  width: 424rpx;
+  margin-right: 16rpx;
+  padding: 20rpx 20rpx 16rpx 24rpx;
+  border: 1rpx solid #eef2f7;
+  border-radius: 14rpx;
+  background: #fbfdff;
+  white-space: normal;
+  box-sizing: border-box;
+}
+
+.schedule-block:last-child {
+  margin-right: 0;
+}
+
+.sb-accent {
+  position: absolute;
+  left: 0;
+  top: 20rpx;
+  bottom: 20rpx;
+  width: 6rpx;
+  border-radius: 0 6rpx 6rpx 0;
+}
+
+.sb-head {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8rpx 16rpx;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10rpx;
+}
+
+.sb-class {
+  flex: 1;
+  min-width: 0;
+  font-size: 28rpx;
+  line-height: 1.35;
+  color: #1f2937;
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.sb-status {
+  flex-shrink: 0;
+  font-size: 19rpx;
+  line-height: 1.4;
+  padding: 2rpx 10rpx;
+  border-radius: 6rpx;
+}
+
+.sb-status.done {
+  color: #15803d;
+  background: #e8f8ea;
+}
+
+.sb-status.pending {
+  color: #c2410c;
+  background: #fff2e8;
+}
+
+.sb-course {
+  display: block;
+  margin-top: 10rpx;
+  min-height: 36rpx;
+  font-size: 24rpx;
+  line-height: 1.5;
+  color: #334155;
+  word-break: break-all;
+}
+
+.sb-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
   margin-top: 6rpx;
 }
 
-.sr-detail-item {
-  font-size: 20rpx;
-  color: #888;
+.sb-meta {
+  flex: 1;
+  min-width: 0;
+  font-size: 21rpx;
+  line-height: 1.4;
+  color: #64748b;
+  word-break: break-all;
 }
 
-.sr-detail-empty {
-  margin-top: 4rpx;
-}
-
-.sr-detail-empty-text {
-  font-size: 20rpx;
-  color: #ccc;
-}
-
-.sr-right {
+.sb-foot {
   display: flex;
   align-items: center;
-  gap: 8rpx;
-  flex-shrink: 0;
+  justify-content: space-between;
+  gap: 10rpx;
+  margin-top: 14rpx;
+  padding-top: 12rpx;
+  border-top: 1rpx solid #eef2f7;
+}
+
+.sb-lesson {
+  font-size: 21rpx;
+  color: #94a3b8;
+}
+
+.sb-action {
+  display: flex;
+  align-items: center;
+  gap: 2rpx;
+  font-size: 23rpx;
+  color: #2979ff;
+  font-weight: 500;
 }
 
 /* ===== 查课记录列表 ===== */
@@ -1243,15 +1308,20 @@ export default {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 8rpx;
+  gap: 12rpx;
 }
 
 .ci-class {
+  flex: 1;
+  min-width: 0;
   font-size: 28rpx;
   font-weight: bold;
   color: #333;
+  word-break: break-all;
 }
 
 .ci-status {
+  flex-shrink: 0;
   font-size: 22rpx;
   padding: 2rpx 14rpx;
   border-radius: 6rpx;
@@ -1261,6 +1331,7 @@ export default {
 
 .ci-mid {
   display: flex;
+  flex-wrap: wrap;
   gap: 16rpx;
   margin-bottom: 8rpx;
 }
@@ -1286,15 +1357,53 @@ export default {
 }
 
 .ci-photos {
-  display: flex;
-  gap: 12rpx;
   margin-top: 12rpx;
+  padding-top: 10rpx;
+  border-top: 1rpx solid #f5f5f5;
+}
+
+.ci-checker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+  margin-top: 12rpx;
+  padding: 10rpx 14rpx;
+  background: #f5f8ff;
+  border-radius: 8rpx;
+}
+
+.ci-checker-text {
+  font-size: 21rpx;
+  color: #6b7a99;
+}
+
+.ci-photos-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8rpx;
+}
+
+.ci-photos-label {
+  font-size: 22rpx;
+  color: #64748b;
+}
+
+.ci-photos-count {
+  font-size: 20rpx;
+  color: #94a3b8;
+}
+
+.ci-photos-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
 }
 
 .ci-photo {
-  width: 160rpx;
-  height: 120rpx;
-  border-radius: 10rpx;
+  width: 150rpx;
+  height: 112rpx;
+  border-radius: 8rpx;
   background: #f5f5f5;
 }
 
@@ -1690,6 +1799,14 @@ export default {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 16rpx;
+  gap: 12rpx;
+}
+
+.overview-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  min-width: 0;
 }
 
 .overview-title {
@@ -1698,9 +1815,154 @@ export default {
   color: #333;
 }
 
-.overview-toggle {
+.overview-sub {
+  font-size: 21rpx;
+  color: #94a3b8;
+}
+
+.overview-collapse {
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 10rpx;
+  background: #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.counselor-summary {
+  display: flex;
+  align-items: center;
+  padding: 18rpx 8rpx;
+  margin-bottom: 8rpx;
+  border-radius: 12rpx;
+  background: #f8fafc;
+}
+
+.cs-cell {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4rpx;
+  min-width: 0;
+}
+
+.cs-num {
+  font-size: 36rpx;
+  line-height: 1.2;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.cs-label {
+  font-size: 20rpx;
+  color: #94a3b8;
+}
+
+.cs-divider {
+  width: 1rpx;
+  height: 44rpx;
+  background: #e2e8f0;
+  flex-shrink: 0;
+}
+
+.counselor-rank-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.counselor-rank-row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 12rpx 0;
+  border-bottom: 1rpx solid #f5f5f5;
+}
+
+.counselor-rank-row:last-child {
+  border-bottom: none;
+}
+
+.crank-badge {
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 10rpx;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20rpx;
+  font-weight: 600;
+  color: #64748b;
+  background: #f1f5f9;
+}
+
+.crank-badge.crank-1 {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+.crank-badge.crank-2 {
+  color: #475569;
+  background: #e2e8f0;
+}
+
+.crank-badge.crank-3 {
+  color: #9a3412;
+  background: #ffedd5;
+}
+
+.crank-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.crank-line {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  margin-bottom: 8rpx;
+}
+
+.crank-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 26rpx;
+  color: #1f2937;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crank-meta {
+  flex-shrink: 0;
+  font-size: 20rpx;
+  color: #94a3b8;
+}
+
+.crank-count {
+  flex-shrink: 0;
+  min-width: 64rpx;
+  text-align: right;
   font-size: 24rpx;
-  color: #999;
+  font-weight: 600;
+  color: #2979ff;
+}
+
+.crank-bar {
+  height: 10rpx;
+  border-radius: 5rpx;
+  background: #f1f5f9;
+  overflow: hidden;
+}
+
+.crank-fill {
+  height: 100%;
+  border-radius: 5rpx;
+  background: linear-gradient(90deg, #60a5fa, #2979ff);
 }
 
 .stats-overview-mini {

@@ -28,7 +28,7 @@
             </view>
           </picker>
           <view v-if="!compLoading && !competitionOptions.length" class="picker-empty">
-            当前没有可参加的班情熟知比赛
+            当前没有可参加的班情熟知测试
           </view>
         </view>
       </view>

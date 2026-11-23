@@ -42,10 +42,10 @@ export function getStatsByMajor(xydm) {
  * 获取按辅导员统计的数据
  * @param {string} xydm - 学院代码
  */
-export function getStatsByCounselor(xydm) {
+export function getStatsByCounselor(xydm, startDate, endDate) {
   return request({
     url: '/api/mini/stats/byCounselor',
     method: 'get',
-    params: { xydm }
+    params: { xydm, startDate, endDate }
   })
 }

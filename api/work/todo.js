@@ -40,3 +40,11 @@ export function markRead(id) {
     method: 'post'
   })
 }
+
+// 标记完成
+export function completeTodo(id) {
+  return request({
+    url: '/api/todo/complete/' + id,
+    method: 'post'
+  })
+}

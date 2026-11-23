@@ -1,5 +1,5 @@
 <template>
-  <view class="page-wrap">
+  <view class="page-wrap" :style="{ paddingBottom: bottomPadding }">
     <!-- 只读提示：看得到但不是自己记的，或已结束的谈话 -->
     <view class="readonly-banner" v-if="readOnly">
       <text class="readonly-text">{{ readonlyText }}</text>
@@ -32,26 +32,17 @@
         </view>
       </view>
       <view class="form-item" v-if="editId">
-        <text class="form-label">记录身份</text>
-        <text class="readonly-value">{{ recorderRole === 'headteacher' ? '班主任' : '辅导员' }}</text>
+        <text class="form-label">记录人</text>
+        <text class="readonly-value">{{ recorderDisplay }}</text>
         <text class="share-count" v-if="shareCount > 0">已共享 {{ shareCount }} 位班主任</text>
-      </view>
-      <!-- 谈话类型 -->
-      <view class="form-item">
-        <text class="form-label">谈话类型</text>
-        <view class="type-tags">
-          <view v-for="t in talkTypes" :key="t.value" :class="['type-tag', isTypeSelected(t.value) ? 'type-active' : '']" @click="toggleType(t.value)">
-            <text>{{ t.label }}</text>
-          </view>
-        </view>
       </view>
       <!-- 谈话时间 -->
       <view class="form-item">
         <text class="form-label">谈话时间</text>
-        <picker mode="date" :value="talkDate" :disabled="readOnly" @change="onDateChange">
+        <picker class="picker-cell" mode="date" :value="talkDate" :disabled="readOnly" @change="onDateChange">
           <view class="picker-value">{{ talkDate }}</view>
         </picker>
-        <picker mode="time" :value="talkTime" :disabled="readOnly" @change="onTimeChange">
+        <picker class="picker-cell" mode="time" :value="talkTime" :disabled="readOnly" @change="onTimeChange">
           <view class="picker-value">{{ talkTime }}</view>
         </picker>
       </view>
@@ -64,10 +55,10 @@
       <!-- 截止时间（违纪谈话必须有，后端同一口径校验） -->
       <view class="form-item" v-if="hasViolationStudent || form.talkCategory === 'disciplinary'">
         <text class="form-label">截止时间</text>
-        <picker mode="date" :value="deadlineDate" :disabled="readOnly" @change="onDeadlineDateChange">
+        <picker class="picker-cell" mode="date" :value="deadlineDate" :disabled="readOnly" @change="onDeadlineDateChange">
           <view class="picker-value">{{ deadlineDate }}</view>
         </picker>
-        <picker mode="time" :value="deadlineTime" :disabled="readOnly" @change="onDeadlineTimeChange">
+        <picker class="picker-cell" mode="time" :value="deadlineTime" :disabled="readOnly" @change="onDeadlineTimeChange">
           <view class="picker-value">{{ deadlineTime }}</view>
         </picker>
       </view>
@@ -137,11 +128,26 @@
         </view>
       </view>
 
+      <!-- 只读详情：类别与八必谈合并成一行摘要，避免同一情形按学生重复铺开 -->
+      <view class="compact-annot" v-if="readOnly && form.studentList.length > 0">
+        <view class="compact-row">
+          <text class="compact-label">谈话类别</text>
+          <text class="compact-cat">{{ talkCategoryLabel }}</text>
+          <text class="compact-label">八必谈</text>
+          <text class="compact-scene">{{ sceneSummary }}</text>
+        </view>
+        <view class="compact-row" v-if="focusSummary">
+          <text class="compact-label">关注学生</text>
+          <text class="compact-focus">{{ focusSummary }}</text>
+        </view>
+      </view>
+
       <!-- 八必谈标注：标了重点关注/高危的学生必须有情形与跟进计划，否则台账不成立 -->
-      <view class="annot-list" v-if="form.studentList.length > 0">
+      <view class="annot-list" v-if="!readOnly && form.studentList.length > 0">
         <view class="annot-head">
-          <text class="annot-title">八必谈标注</text>
-          <text class="annot-hint">非「常规」的学生必须选情形并填跟进计划</text>
+          <text class="annot-title">类别与八必谈</text>
+          <text class="annot-cat">{{ talkCategoryLabel }}</text>
+          <text class="annot-hint">重点/高危需选情形并填跟进计划</text>
         </view>
         <view class="annot-row" v-for="(stu, ai) in form.studentList" :key="stu.xh">
           <view class="annot-main" @tap="toggleAnnot(stu)">
@@ -206,7 +212,7 @@
       </view>
       <textarea class="content-textarea" v-if="!readOnly" v-model="form.newContent" :placeholder="historyContent.length > 0 ? '请输入追加的谈话内容...' : '请输入谈话内容...'" />
       <view class="ended-tip" v-if="editId && !readOnly">
-        <text class="ended-tip-text">内容记全后点底部「结束本次谈话」闭环；标了重点关注/高危的学生要先填跟进计划才能结束</text>
+        <text class="ended-tip-text">{{ endedRecord ? '本次谈话已结束，修改后将保留原闭环记录' : '内容记全后点底部「结束本次谈话」闭环；标了重点关注/高危的学生要先填跟进计划才能结束' }}</text>
       </view>
       <view class="history-empty" v-if="readOnly && historyContent.length === 0">
         <text>暂无谈话内容</text>
@@ -247,8 +253,8 @@
     </view>
 
     <!-- 底部按钮 -->
-    <view class="bottom-bar" v-if="!readOnly || canShare">
-      <view class="btn-row" v-if="!readOnly">
+    <view class="bottom-bar" v-if="(!readOnly && canSubmit) || canShare">
+      <view class="btn-row" v-if="!readOnly && canSubmit">
         <button class="submit-btn" @click="submitForm" :loading="submitting" :disabled="submitting || ending">
           {{ editId ? '确认修改' : '提交谈话' }}
         </button>
@@ -306,13 +312,12 @@ import { chooseLocation, attachmentUrl } from '@/utils/common'
 import { checkPermi } from '@/utils/permission'
 import { getWatermarkConfig } from '@/api/work/watermark'
 import { addWatermark, prepareCapture } from '@/utils/watermark'
-import { isCounselor, isHeadteacher, isAdmin } from '@/utils/role'
+import { isCounselor, isHeadteacher } from '@/utils/role'
 import { getTalkDicts } from '@/utils/talkDict'
 
 export default {
   data() {
     return {
-      talkTypes: [],
       scenes: [],
       careLevels: [],
       editId: null,
@@ -323,7 +328,6 @@ export default {
       openXh: '',
       form: {
         talkCategory: 'daily',
-        talkTypeList: [],
         talkPlace: '',
         isEnded: '0',
         newContent: '',
@@ -336,7 +340,6 @@ export default {
       talkName: '',
       shareCount: 0,
       endedRecord: false,
-      adminUser: false,
       // 学院处置高危上报
       handleRemark: '',
       handling: false,
@@ -369,7 +372,6 @@ export default {
     this.loadDicts()
     this.initDateTime()
     this.loginRoles = this.currentRoles()
-    this.adminUser = isAdmin(this.loginRoles)
     this.form.recorderRole = this.defaultRecorderRole()
     this.loadDeadlineConfig()
     // 加载水印配置
@@ -379,6 +381,7 @@ export default {
     }).catch(() => {})
     if (options.id) {
       this.editId = options.id
+      this.updatePageTitle()
       this.loadDetail(options.id)
     }
     // 学风检查待办的 businessId 是违纪记录ID，需要带入学生和违纪类型
@@ -393,24 +396,97 @@ export default {
     hasViolationStudent() {
       return this.form.studentList.some(s => s.violationType != null)
     },
-    // 只读：看得到但不是自己记录的谈话；已结束的谈话除管理员外也不能再改（与后端同一口径）
+    recorderDisplay() {
+      const roleLabel = this.recorderRole === 'headteacher' ? '班主任' : '辅导员'
+      return this.talkName ? `${this.talkName}（${roleLabel}）` : roleLabel
+    },
+    // 只读：后端判定不可维护、角色没有修改权限、或已结束且不属于可修改范围时，一律只读。
+    // 与 PC 对齐：PC 用 v-hasPermi 控制开始/追加/修改/结束，没有 talk:edit 只能查看。
     readOnly() {
-      if (!this.editId) return false
+      if (!this.editId) return !this.canAddTalk
       if (this.writable === false) return true
-      return this.endedRecord && !this.adminUser
+      return (this.endedRecord && !this.canModifyEnded) || !this.canEditTalk
     },
     readonlyText() {
-      if (this.endedRecord && !this.adminUser) {
+      if (!this.editId && !this.canAddTalk) {
+        return '当前角色没有新增谈心谈话权限，仅可查看'
+      }
+      if (!this.canEditTalk) {
+        return '当前角色没有修改谈心谈话权限，仅可查看'
+      }
+      if (this.endedRecord && !this.canModifyEnded) {
         return '本次谈话已结束，台账已闭环，仅可查看'
       }
       return '该谈话由「' + (this.talkName || '他人') + '」记录，仅可查看'
     },
     // 结束走 /api/talk/end 独立路由：服务端校验内容与跟进后就闭环待办，不再让「勾一下已结束」绕过门槛
     canEnd() {
-      return !!this.editId && !this.readOnly && !this.endedRecord
+      return !!this.editId && !this.readOnly && !this.endedRecord && this.canEditTalk && this.hasTalkContent
+    },
+    // 与 PC 同一口径：没有任何谈话内容时不允许结束
+    hasTalkContent() {
+      if ((this.historyContent || []).length > 0) return true
+      return !!(this.form.newContent || '').trim()
+    },
+    // 与 PC 同一口径：修改/结束需要 stumanage:talk:edit，新增需要 stumanage:talk:add
+    canEditTalk() {
+      return checkPermi(['stumanage:talk:edit'])
+    },
+    canAddTalk() {
+      return checkPermi(['stumanage:talk:add'])
+    },
+    canShareTalk() {
+      return checkPermi(['stumanage:talk:share'])
+    },
+    // 已结束谈话：书记/非辅导员管理视角可修改，辅导员本人仍只读
+    canModifyEnded() {
+      return !!this.editId && this.writable !== false && this.endedRecord
+        && !isCounselor(this.loginRoles) && this.canEditTalk
+    },
+    canSubmit() {
+      return this.editId ? this.canEditTalk : this.canAddTalk
+    },
+    // 底部操作区高度随“共享给班主任”按钮变化，避免最后一块内容被固定栏盖住
+    bottomPadding() {
+      const rows = ((!this.readOnly && this.canSubmit) ? 1 : 0) + (this.canShare ? 1 : 0)
+      if (rows === 0) return 'calc(32rpx + env(safe-area-inset-bottom))'
+      const base = rows >= 2 ? 236 : 140
+      return `calc(${base}rpx + env(safe-area-inset-bottom))`
     },
     riskStudents() {
       return this.form.studentList.filter(s => s.careLevel === '2')
+    },
+    talkCategoryLabel() {
+      return this.form.talkCategory === 'disciplinary' ? '违纪谈话' : '日常谈心'
+    },
+    sceneSummary() {
+      const counts = {}
+      let unmarked = 0
+      this.form.studentList.forEach(stu => {
+        if (stu.requiredScene) {
+          const label = this.sceneLabel(stu.requiredScene)
+          counts[label] = (counts[label] || 0) + 1
+        } else {
+          unmarked++
+        }
+      })
+      const parts = Object.keys(counts).map(label => `${label}（${counts[label]}人）`)
+      if (unmarked > 0) parts.push(`未标注（${unmarked}人）`)
+      return parts.join('、') || '未标注'
+    },
+    focusSummary() {
+      const list = []
+      this.form.studentList.forEach(stu => {
+        const tags = []
+        if (stu.careLevel === '1') tags.push('重点关注')
+        if (stu.careLevel === '2') tags.push('高危')
+        if (stu.reportStatus === '1') tags.push('已上报')
+        else if (stu.reportStatus === '2') tags.push('学院已接手')
+        if (tags.length) {
+          list.push(`${stu.studentName || stu.xh}（${tags.join('、')}）`)
+        }
+      })
+      return list.join('、')
     },
     pendingReportCount() {
       return this.riskStudents.filter(s => s.reportStatus !== '2').length
@@ -440,7 +516,8 @@ export default {
     // 共享入口：只有辅导员自己记录的谈话可以共享给班主任
     canShare() {
       if (!this.editId || this.writable === false) return false
-      return this.recorderRole !== 'headteacher'
+      if (this.recorderRole === 'headteacher') return false
+      return this.canShareTalk
     },
     dualRole() {
       if (this.viewScope === 'headteacher') return false
@@ -489,6 +566,15 @@ export default {
       this.deadlineDate = this.formatDate(dl)
       this.deadlineTime = '23:59'
     },
+    updatePageTitle() {
+      let title = '新增谈话'
+      if (this.editId) {
+        if (this.readOnly) title = '谈话详情'
+        else if (this.endedRecord) title = '修改谈话'
+        else title = '编辑谈话'
+      }
+      uni.setNavigationBarTitle({ title })
+    },
     loadDeadlineConfig() {
       getDeadlineConfig().then(res => {
         const cfg = res.data || {}
@@ -515,17 +601,17 @@ export default {
       getTalk(id, this.viewScope ? { viewScope: this.viewScope } : undefined).then(res => {
         const data = res.data
         
-        if (!data) return
+        if (!data) throw new Error('empty')
         this.writable = data.writable !== false
         this.recorderRole = data.recorderRole || 'counselor'
         this.talkName = data.talkName || ''
         this.shareCount = data.shareCount || 0
         this.form.recorderRole = this.recorderRole
         this.form.talkCategory = data.talkCategory || 'daily'
-        this.form.talkTypeList = data.talkType ? data.talkType.split(',') : []
         this.form.talkPlace = data.talkPlace || ''
         this.form.isEnded = data.isEnded || '0'
         this.endedRecord = data.isEnded === '1' || data.talkStatus === 'completed'
+        this.updatePageTitle()
         this.form.newContent = ''
         
         // 加载学生列表
@@ -553,8 +639,12 @@ export default {
         }
         // 加载附件
         this.loadAttachments(id)
-      }).catch(err => {
-        // 加载失败静默处理
+      }).catch(() => {
+        // 记录不存在/无权查看时不能留在空白表单上，否则会被当成“新增谈话”
+        uni.showToast({ title: '谈话记录加载失败，请返回重试', icon: 'none' })
+        if (getCurrentPages().length > 1) {
+          setTimeout(() => { uni.navigateBack() }, 900)
+        }
       })
     },
     loadAttachments(talkId) {
@@ -577,22 +667,8 @@ export default {
         })
       }).catch(() => {})
     },
-    // 谈话类型
-    isTypeSelected(val) {
-      return this.form.talkTypeList.indexOf(val) >= 0
-    },
-    toggleType(val) {
-      if (this.readOnly) return
-      const idx = this.form.talkTypeList.indexOf(val)
-      if (idx >= 0) {
-        this.form.talkTypeList.splice(idx, 1)
-      } else {
-        this.form.talkTypeList.push(val)
-      }
-    },
     loadDicts() {
       getTalkDicts().then(d => {
-        this.talkTypes = d.talk_type
         this.scenes = d.talk_required_scene
         this.careLevels = d.talk_care_level
       })
@@ -715,7 +791,8 @@ export default {
       this.form.studentList.push({
         xh: stu.xh, studentName: stu.studentName, bjdm: stu.bjdm || '',
         violationType: null, checkDetailId: null, checkId: null, studentRemark: '',
-        requiredScene: '', careLevel: '0', followUpPlan: '', nextFollowDate: '', reportStatus: '0',
+        requiredScene: this.form.talkCategory === 'disciplinary' ? 'disciplinary' : '',
+        careLevel: '0', followUpPlan: '', nextFollowDate: '', reportStatus: '0',
       })
       this.openXh = stu.xh
       this.searchResult = []
@@ -739,11 +816,8 @@ export default {
         requiredScene: 'disciplinary', careLevel: '0',
         followUpPlan: '', nextFollowDate: '', reportStatus: '0',
       })
-      // 添加违纪学生后自动设置为违纪谈话，并选中纪律教育标签
+      // 添加违纪学生后自动设置为违纪谈话
       this.form.talkCategory = 'disciplinary'
-      if (!this.form.talkTypeList.includes('discipline')) {
-        this.form.talkTypeList.push('discipline')
-      }
     },
     violationBadgeLabel(type) {
       return {
@@ -769,6 +843,7 @@ export default {
         if (!violation || !violation.xh) return
         if (violation.talkId) {
           this.editId = String(violation.talkId)
+          this.updatePageTitle()
           this.loadDetail(violation.talkId)
           uni.showToast({ title: '已加载学风违纪谈话计划', icon: 'none' })
           return
@@ -788,6 +863,7 @@ export default {
         const talk = res.data
         if (talk && talk.id) {
           this.editId = talk.id
+          this.updatePageTitle()
           this.loadDetail(talk.id)
           uni.showToast({ title: '已加载该次查课的待谈话计划', icon: 'none' })
           return
@@ -866,9 +942,6 @@ export default {
       // 如果移除的是违纪学生且没有剩余违纪学生了，恢复为日常谈话
       if (removed && removed.violationType != null && !this.hasViolationStudent) {
         this.form.talkCategory = 'daily'
-        // 可选：移除纪律教育标签（如果用户想保留也可以）
-        const dIdx = this.form.talkTypeList.indexOf('discipline')
-        if (dIdx >= 0) this.form.talkTypeList.splice(dIdx, 1)
       }
     },
     // 拍照/相册
@@ -1087,7 +1160,6 @@ export default {
         return false
       }
       if (!this.form.talkPlace) return tip('请填写谈话地点')
-      if (this.form.talkTypeList.length === 0) return tip('请至少选择一项谈话类型')
       if (this.form.talkCategory === 'disciplinary' && !this.deadlineDate) return tip('违纪谈心谈话必须设置完成截止时间')
       if (this.form.studentList.length === 0) return tip('请至少选择一名谈心谈话对象')
       for (const s of this.form.studentList) {
@@ -1118,7 +1190,6 @@ export default {
         viewScope: this.viewScope || undefined,
         recorderRole: this.editId ? undefined : this.form.recorderRole,
         talkCategory: this.form.talkCategory,
-        talkType: this.form.talkTypeList.join(','),
         talkTime: talkTimeStr,
         talkPlace: this.form.talkPlace,
         deadline: deadlineStr,
@@ -1278,13 +1349,13 @@ export default {
 .page-wrap {
   min-height: 100vh;
   background: #f5f6f7;
-  padding-bottom: 140rpx;
 }
 
 .form-section {
   background: #fff;
   margin-top: 16rpx;
   padding: 24rpx;
+  box-sizing: border-box;
 }
 
 .section-title {
@@ -1301,25 +1372,29 @@ export default {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
+  gap: 12rpx;
 }
 
 .form-label {
   font-size: 26rpx;
   color: #666;
+  flex: 0 0 140rpx;
   width: 140rpx;
-  flex-shrink: 0;
+  line-height: 1.5;
 }
 
 .form-input {
   flex: 1;
+  min-width: 0;
   font-size: 26rpx;
   padding: 12rpx 16rpx;
   background: #f5f6f7;
   border-radius: 8rpx;
+  box-sizing: border-box;
 }
 
 .loc-btn {
-  margin-left: 12rpx;
+  margin-left: 0;
   padding: 10rpx 16rpx;
   background: #e8f5e9;
   border-radius: 8rpx;
@@ -1332,13 +1407,21 @@ export default {
   font-size: 28rpx;
 }
 
+.picker-cell {
+  flex: 1;
+  min-width: 0;
+}
+
 .picker-value {
   font-size: 26rpx;
   padding: 12rpx 20rpx;
   background: #f5f6f7;
   border-radius: 8rpx;
-  margin-right: 12rpx;
   color: #333;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+  white-space: nowrap;
 }
 
 /* 类别选择 */
@@ -1358,7 +1441,7 @@ export default {
 .cat-disc { background: #ffebee; color: #c62828; }
 .cat-disc-active { background: #e43d33; color: #fff; }
 
-/* 谈话类型标签 */
+/* 记录身份标签 */
 .type-tags {
   display: flex;
   flex-wrap: wrap;
@@ -1413,10 +1496,8 @@ export default {
 }
 
 .tag-name {
-  max-width: 160rpx;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  max-width: 100%;
+  word-break: break-all;
 }
 
 .tag-vi {
@@ -1531,7 +1612,7 @@ export default {
   font-size: 22rpx;
   color: #bbb;
   flex-shrink: 0;
-  max-width: 200rpx;
+  max-width: 240rpx;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1684,6 +1765,55 @@ export default {
 }
 
 /* 八必谈标注 */
+.compact-annot {
+  margin-top: 8rpx;
+  padding: 16rpx 20rpx;
+  background: #f7f8fa;
+  border-radius: 12rpx;
+}
+
+.compact-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  min-height: 40rpx;
+}
+
+.compact-row + .compact-row {
+  margin-top: 8rpx;
+  padding-top: 10rpx;
+  border-top: 1rpx solid #eef0f3;
+}
+
+.compact-label {
+  font-size: 22rpx;
+  color: #999;
+}
+
+.compact-cat {
+  font-size: 22rpx;
+  color: #1f66d0;
+  background: #e8f1ff;
+  padding: 2rpx 10rpx;
+  border-radius: 6rpx;
+}
+
+.compact-scene {
+  font-size: 22rpx;
+  color: #00838f;
+  background: #e0f7fa;
+  padding: 2rpx 10rpx;
+  border-radius: 6rpx;
+}
+
+.compact-focus {
+  flex: 1;
+  font-size: 22rpx;
+  color: #e07e1c;
+  line-height: 1.5;
+}
+
 .annot-list {
   margin-top: 8rpx;
   border: 1rpx solid #eef0f3;
@@ -1703,6 +1833,14 @@ export default {
   font-size: 24rpx;
   font-weight: bold;
   color: #333;
+}
+
+.annot-cat {
+  font-size: 20rpx;
+  color: #1f66d0;
+  background: #e8f1ff;
+  padding: 2rpx 10rpx;
+  border-radius: 6rpx;
 }
 
 .annot-hint {
@@ -2025,7 +2163,11 @@ export default {
   left: 0;
   right: 0;
   bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
   padding: 16rpx 24rpx;
+  padding-bottom: calc(16rpx + constant(safe-area-inset-bottom));
   padding-bottom: calc(16rpx + env(safe-area-inset-bottom));
   background: #fff;
   border-top: 1rpx solid #eee;
@@ -2136,12 +2278,15 @@ export default {
 .readonly-text {
   font-size: 26rpx;
   color: #e07e1c;
+  line-height: 1.6;
+  word-break: break-all;
 }
 
 .readonly-value {
   font-size: 28rpx;
   color: #333;
   margin-right: 16rpx;
+  word-break: break-all;
 }
 
 .share-count {
@@ -2161,7 +2306,7 @@ export default {
 
 .share-btn {
   width: 100%;
-  margin-top: 12rpx;
+  margin-top: 0;
   background: #fff;
   color: #2979ff;
   border: 1rpx solid #2979ff;

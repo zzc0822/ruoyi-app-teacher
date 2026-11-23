@@ -151,7 +151,7 @@
                     <text class="timeline-file-name">图片加载失败，点击重试</text>
                   </view>
                   <view v-else class="timeline-file">
-                    <uni-icons type="paperclip" size="16" color="#64748b"></uni-icons>
+                    <uni-icons :type="attachmentIcon(att)" size="16" color="#64748b"></uni-icons>
                     <text class="timeline-file-name">{{ att.fileName || '附件' }}</text>
                   </view>
                 </view>
@@ -268,9 +268,16 @@ export default {
     isImageAttachment(att) {
       if (!att) return false
       const mediaType = String(att.mediaType || att.fileType || '').toLowerCase()
+      if (['image', 'audio', 'video', 'document'].includes(mediaType)) return mediaType === 'image'
       if (mediaType.indexOf('image') === 0 || mediaType.indexOf('image/') >= 0) return true
       const name = String(att.fileName || att.filePath || '').toLowerCase()
       return /\.(jpg|jpeg|png|gif|webp|bmp|heic)$/.test(name)
+    },
+    attachmentIcon(att) {
+      const mediaType = String(att && att.mediaType || '').toLowerCase()
+      if (mediaType === 'audio') return 'sound'
+      if (mediaType === 'video') return 'videocam'
+      return 'paperclip'
     },
     attachKey(att) {
       if (!att) return ''
@@ -331,7 +338,7 @@ export default {
       }
       const url = this.getAttachSrc(att)
       if (!url) {
-        uni.showToast({ title: '佐证图片地址缺失', icon: 'none' })
+        uni.showToast({ title: '附件地址缺失', icon: 'none' })
         return
       }
       uni.showLoading({ title: '正在打开' })

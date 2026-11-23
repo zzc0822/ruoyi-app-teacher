@@ -141,7 +141,7 @@
     }, {
       "path": "talk/add",
       "style": {
-        "navigationBarTitleText": "新增谈话"
+        "navigationBarTitleText": "谈心谈话"
       }
     }, {
       "path": "classcheck/index",

@@ -1,8 +1,8 @@
 <template>
   <view class="page-container">
     <!-- 未读待办提示 -->
-    <view class="unread-bar" v-if="unreadCount > 0">
-      <text class="unread-text">您有 {{ unreadCount }} 条未读待办</text>
+    <view class="unread-bar" v-if="pendingTodoCount > 0">
+      <text class="unread-text">共 {{ pendingTodoCount }} 条待办<text v-if="unreadCount > 0"> · {{ unreadCount }} 条未读</text></text>
     </view>
 
     <!-- 视图切换和月份选择 -->
@@ -59,7 +59,7 @@
       <view class="selected-date-todos">
         <view class="selected-date-header">
           <text class="selected-date-title">{{ formatSelectedDate }}</text>
-          <text class="selected-date-count">{{ selectedDateTodos.length }} 条</text>
+          <text class="selected-date-count">{{ selectedDateTodos.length }} 条 / 共 {{ pendingTodoCount }} 条</text>
         </view>
         <scroll-view scroll-y class="date-todo-scroll">
           <view
@@ -130,11 +130,11 @@
       <!-- 待办列表 -->
       <scroll-view scroll-y class="list-scroll" @scrolltolower="loadMore">
         <view class="list-item" v-for="(item, index) in filteredList" :key="index" @click="handleTodo(item)">
-          <view :class="['item-urgency-bar', 'bar-' + (item.urgency || 'normal')]"></view>
+          <view :class="['item-urgency-bar', 'bar-' + effectiveUrgency(item)]"></view>
           <view class="item-content">
             <view class="item-header">
               <view class="item-title-row">
-                <view class="urgency-dot" :class="'urgency-' + (item.urgency || 'normal')" v-if="item.urgency"></view>
+                <view class="urgency-dot" :class="'urgency-' + effectiveUrgency(item)" v-if="item.urgency"></view>
                 <text :class="['item-title', item.status === '1' ? 'completed' : '']">{{ item.title }}</text>
               </view>
               <view class="item-unread" v-if="item.isRead !== '1'"></view>
@@ -145,7 +145,7 @@
             <view class="item-footer">
               <view class="item-type-wrap">
                 <text :class="['item-type', 'type-' + (item.todoType || 'default')]">{{ formatTodoType(item.todoType) }}</text>
-                <text :class="['item-urgency-label', 'label-' + (item.urgency || 'normal')]" v-if="item.urgency">{{ formatUrgency(item.urgency) }}</text>
+                <text :class="['item-urgency-label', 'label-' + effectiveUrgency(item)]" v-if="item.urgency">{{ formatUrgency(effectiveUrgency(item)) }}</text>
               </view>
               <text class="item-deadline" v-if="item.deadline">截止：{{ formatDeadline(item.deadline) }}</text>
             </view>
@@ -227,7 +227,7 @@
 </template>
 
 <script>
-import { listTodo, getUnreadCount, markRead } from '@/api/work/todo'
+import { listTodo, getUnreadCount, markRead, completeTodo } from '@/api/work/todo'
 import { getMySchedule } from '@/api/work/schedule'
 
 export default {
@@ -261,6 +261,7 @@ export default {
       ],
       typeOptions: [
         { label: '全部', value: '' },
+        { label: '待办事项', value: 'task' },
         { label: '日程', value: 'schedule' },
         { label: '会议议程', value: 'meeting' },
         { label: '班会议程', value: 'class_meeting' },
@@ -284,6 +285,9 @@ export default {
     }
   },
   computed: {
+    pendingTodoCount() {
+      return this.list.filter(item => !item._isCourse).length
+    },
     hasFilter() {
       return this.filterForm.dateRange || this.filterForm.status || this.filterForm.type
     },
@@ -353,8 +357,8 @@ export default {
       if (this.sortBy === 'urgency') {
         const urgencyOrder = { overdue: 0, today: 1, tomorrow: 2, normal: 3 }
         arr.sort((a, b) => {
-          const ua = urgencyOrder[a.urgency] != null ? urgencyOrder[a.urgency] : 9
-          const ub = urgencyOrder[b.urgency] != null ? urgencyOrder[b.urgency] : 9
+          const ua = urgencyOrder[this.effectiveUrgency(a)] != null ? urgencyOrder[this.effectiveUrgency(a)] : 9
+          const ub = urgencyOrder[this.effectiveUrgency(b)] != null ? urgencyOrder[this.effectiveUrgency(b)] : 9
           if (ua !== ub) return ua - ub
           return new Date(b.createTime) - new Date(a.createTime)
         })
@@ -521,7 +525,9 @@ export default {
           this.unreadCount = Math.max(0, this.unreadCount - 1)
         }).catch(() => {})
       }
-      if (item.todoType === 'classcheck_confirm') {
+      if (item.todoType === 'meeting' || item.todoType === 'class_meeting') {
+        this.showMeeting(item)
+      } else if (item.todoType === 'classcheck_confirm') {
         uni.navigateTo({ url: '/pages/sub-work/classcheck/confirm?id=' + item.businessId })
       } else if (item.todoType === 'leave' || item.todoType === 'leave_approval') {
         uni.navigateTo({ url: '/pages/sub-work/leave/detail?id=' + item.businessId })
@@ -534,11 +540,71 @@ export default {
         uni.navigateTo({ url: '/pages/sub-work/talk/add?studyViolationId=' + item.businessId })
       } else if (['classcheck_talk', 'leave_talk', 'offcampus_talk', 'vehicle_talk', 'warning_talk'].includes(item.todoType)) {
         uni.navigateTo({ url: '/pages/sub-work/talk/add?todoId=' + item.id + '&businessId=' + item.businessId })
+      } else {
+        // 普通待办（task）以及未单独适配的类型：至少给出可读详情和完成入口，避免点击没反应
+        this.showTask(item)
       }
+    },
+    showMeeting(item) {
+      const lines = []
+      const time = this.formatMeetingRange(item)
+      if (time) lines.push('时间：' + time)
+      if (item.location) lines.push('地点：' + item.location)
+      if (item.description) lines.push('内容：' + item.description)
+      uni.showModal({
+        title: item.title || this.formatTodoType(item.todoType),
+        content: lines.join('\n') || '暂无更多议程信息',
+        confirmText: '标记完成',
+        cancelText: '关闭',
+        success: res => {
+          if (res.confirm) this.completeTodoItem(item)
+        }
+      })
+    },
+    formatMeetingRange(item) {
+      if (!item) return ''
+      if (item.allDay === '1') {
+        return item.startTime ? item.startTime.substring(0, 10) + ' 全天' : '全天'
+      }
+      const start = item.startTime ? item.startTime.substring(0, 16).replace('T', ' ') : ''
+      const end = item.endTime ? item.endTime.substring(0, 16).replace('T', ' ') : ''
+      if (start && end) return start + ' 至 ' + end
+      if (start) return start
+      if (item.deadline) return '截止 ' + item.deadline.substring(0, 16).replace('T', ' ')
+      return ''
+    },
+    showTask(item) {
+      const lines = []
+      if (item.description) lines.push(item.description)
+      if (item.deadline) lines.push('截止：' + item.deadline.substring(0, 16).replace('T', ' '))
+      if (item.startTime && !item.deadline) {
+        lines.push('时间：' + this.formatMeetingRange(item))
+      }
+      uni.showModal({
+        title: item.title || this.formatTodoType(item.todoType),
+        content: lines.join('\n') || '该待办暂无更多说明',
+        confirmText: '标记完成',
+        cancelText: '关闭',
+        success: res => {
+          if (res.confirm) this.completeTodoItem(item)
+        }
+      })
+    },
+    completeTodoItem(item) {
+      uni.showLoading({ title: '提交中' })
+      completeTodo(item.id).then(() => {
+        uni.hideLoading()
+        uni.showToast({ title: '已标记完成', icon: 'success' })
+        this.list = this.list.filter(todo => todo.id !== item.id)
+        this.getUnread()
+      }).catch(err => {
+        uni.hideLoading()
+        uni.showToast({ title: err.message || '操作失败', icon: 'none' })
+      })
     },
     formatTodoType(val) {
       const map = {
-        schedule: '日程', meeting: '会议议程', class_meeting: '班会议程',
+        task: '待办事项', schedule: '日程', meeting: '会议议程', class_meeting: '班会议程',
         leave: '请假审批', leave_approval: '请假审批',
         talk: '谈话提醒', talk_disciplinary: '违纪谈话', talk_daily: '日常谈心',
         talk_risk_report: '高危谈心上报', talk_overdue: '谈话超期催办', talk_follow_up: '谈话到期跟进',
@@ -553,6 +619,23 @@ export default {
     formatUrgency(val) {
       const map = { overdue: '已逾期', today: '今日截止', tomorrow: '明日截止', normal: '常规' }
       return map[val] || '常规'
+    },
+    // 普通待办的紧急度按截止时间实时算，历史任务不会一直挂着创建时的“明日截止”
+    effectiveUrgency(item) {
+      if (!item) return 'normal'
+      if (item.todoType === 'task' && item.deadline) {
+        const d = new Date(String(item.deadline).replace(' ', 'T'))
+        if (!isNaN(d.getTime())) {
+          const now = new Date()
+          if (d < now) return 'overdue'
+          const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+          const target = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+          const diff = Math.round((target - today) / 86400000)
+          if (diff === 0) return 'today'
+          if (diff === 1) return 'tomorrow'
+        }
+      }
+      return item.urgency || 'normal'
     },
     formatStatus(val) {
       const map = { '0': '未完成', '1': '已完成' }

@@ -1,4 +1,5 @@
 import config from '@/config'
+import { resolveImg } from '@/utils/image'
 
 /**
 * 显示消息提示框
@@ -170,8 +171,5 @@ export function getClassShortName(className) {
  * 按前缀归一，避免拼出 baseUrl + /profile + /profile/... 这种双前缀404
  */
 export function attachmentUrl(path) {
-  if (!path) return ''
-  if (path.indexOf('http') === 0) return path
-  const rel = path.indexOf('/profile') === 0 ? path.substring(8) : path
-  return config.baseUrl + '/profile' + rel
+  return resolveImg(path)
 }

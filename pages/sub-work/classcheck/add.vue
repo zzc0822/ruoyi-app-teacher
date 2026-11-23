@@ -5,16 +5,16 @@
       <view class="header-row">
         <!-- 书记角色：专业年级筛选 -->
         <template v-if="isSecretaryRole">
-          <text class="h-label">专业</text>
-          <picker :range="majorNames" @change="onMajorChange">
-            <view class="h-picker flex1">
-              <text :class="filterForm.zydm ? '' : 'ph'">{{ selectedMajorName || '全部' }}</text>
-            </view>
-          </picker>
-          <text class="h-label ml">年级</text>
+          <text class="h-label">年级</text>
           <picker :range="gradeOptions" @change="onGradeChange">
             <view class="h-picker flex1">
               <text :class="filterForm.nj ? '' : 'ph'">{{ filterForm.nj || '全部' }}</text>
+            </view>
+          </picker>
+          <text class="h-label ml">专业</text>
+          <picker :range="majorNames" @change="onMajorChange">
+            <view class="h-picker flex1">
+              <text :class="filterForm.zydm ? '' : 'ph'">{{ selectedMajorName || '全部' }}</text>
             </view>
           </picker>
         </template>
@@ -123,8 +123,8 @@
             class="attend-input" 
             type="number" 
             v-model="actualAttendance" 
-            placeholder="请输入实到人数"
-            :max="totalStudents - leaveCount"
+            :placeholder="String(defaultPresentCount)"
+            :max="defaultPresentCount"
             :min="0"
           />
           <text class="attend-unit">人</text>
@@ -135,13 +135,19 @@
         <view class="leave-list" v-if="displayLeaveList.length > 0">
         <view class="leave-header">
             <text class="leave-title">请假学生（{{ displayLeaveList.length }}人）</text>
+            <text class="leave-toggle" v-if="displayLeaveList.length > 3" @click="leaveListExpanded = !leaveListExpanded">
+              {{ leaveListExpanded ? '收起' : '展开全部' }}
+            </text>
         </view>
-        <view class="leave-item" v-for="(leave, index) in displayLeaveList" :key="leave.xh || index">
+        <view class="leave-item" v-for="(leave, index) in visibleLeaveList" :key="leave.xh || index">
           <view class="leave-info">
             <text class="leave-name">{{ leave.studentName }}</text>
             <text class="leave-reason">{{ leave.leaveReason || '未填写原因' }}</text>
           </view>
           <text class="leave-time">{{ formatDate(leave.startTime) }}</text>
+        </view>
+        <view class="leave-more" v-if="!leaveListExpanded && displayLeaveList.length > 3" @click="leaveListExpanded = true">
+          还有 {{ displayLeaveList.length - 3 }} 人，点击展开
         </view>
       </view>
     </view>
@@ -287,6 +293,7 @@ export default {
       gradeOptions: [],  // 年级选项列表
       actualAttendance: '',  // 书记角色：实到人数
       leaveList: [],  // 请假学生列表
+      leaveListExpanded: false,  // 请假学生列表是否展开全部（默认只显示前3人）
       watermarkConfig: null,  // 水印配置
       watermarkConfigPromise: null,
       captureInfo: null,      // 水印定位信息；拍照成功后补充快门时间
@@ -381,6 +388,13 @@ export default {
         })
       })
       return result
+    },
+    visibleLeaveList() {
+      return this.leaveListExpanded ? this.displayLeaveList : this.displayLeaveList.slice(0, 3)
+    },
+    // 实到人数默认值：应到 - 请假（留空即按全到处理）
+    defaultPresentCount() {
+      return Math.max(0, (Number(this.totalStudents) || 0) - (Number(this.leaveCount) || 0))
     },
     // 总人数（书记角色用）
     totalStudents() {
@@ -563,6 +577,7 @@ export default {
       // 清空班级选择
       this.form.bjdm = ''
       this.students = []
+      this.leaveListExpanded = false
       this.resetCourseInfo()
     },
     // 年级选择变化
@@ -577,6 +592,7 @@ export default {
       // 清空班级和专业选择
       this.form.bjdm = ''
       this.students = []
+      this.leaveListExpanded = false
       this.resetCourseInfo()
       this.filterForm.zydm = ''
       // 书记角色：按年级动态刷新招生计划专业列表
@@ -824,6 +840,7 @@ export default {
         this.form.bjdm = cls.bjdm
         this.form.bjmc = cls.bjname || ''
         this.clickMap = {}
+        this.leaveListExpanded = false
         this.resetCourseInfo()
         this.loadScheduleForSelection()
         this.loadStudents(cls.bjdm)
@@ -1004,13 +1021,11 @@ export default {
       
       // 书记角色：验证实到人数和照片
       if (this.isSecretaryRole) {
-        if (!this.actualAttendance || this.actualAttendance === '') {
-          this.$modal.msgError('请输入实到人数')
-          return
-        }
-        const actualNum = parseInt(this.actualAttendance)
-        const maxAttendance = this.totalStudents - this.leaveCount
-        if (actualNum < 0 || actualNum > this.totalStudents) {
+        // 实到人数可留空，留空默认全到（应到 - 请假）
+        const actualNum = (this.actualAttendance === '' || this.actualAttendance == null)
+          ? this.defaultPresentCount
+          : parseInt(this.actualAttendance)
+        if (isNaN(actualNum) || actualNum < 0 || actualNum > this.totalStudents) {
           this.$modal.msgError('实到人数必须在0-' + this.totalStudents + '之间')
           return
         }
@@ -1078,7 +1093,9 @@ export default {
       // 书记角色：使用实到人数
       if (this.isSecretaryRole) {
         totalStudents = this.totalStudents
-        presentCount = parseInt(this.actualAttendance) || 0
+        presentCount = (this.actualAttendance === '' || this.actualAttendance == null)
+          ? this.defaultPresentCount
+          : (parseInt(this.actualAttendance) || 0)
         absentCount = totalStudents - presentCount - this.leaveCount
         detailList = []  // 书记不提交明细
       } 
@@ -1255,6 +1272,7 @@ export default {
       this.leaveList = []
       this.clickMap = {}
       this.actualAttendance = ''
+      this.leaveListExpanded = false
       this.photoList = []
       this.captureInfo = null
       this.captureLocationError = ''
@@ -1848,6 +1866,9 @@ export default {
 }
 
 .leave-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   padding-bottom: 16rpx;
   border-bottom: 1rpx solid #f0f0f0;
   margin-bottom: 16rpx;
@@ -1857,6 +1878,19 @@ export default {
   font-size: 28rpx;
   color: #333;
   font-weight: bold;
+}
+
+.leave-toggle {
+  font-size: 24rpx;
+  color: #2979ff;
+  padding: 4rpx 8rpx;
+}
+
+.leave-more {
+  text-align: center;
+  font-size: 24rpx;
+  color: #2979ff;
+  padding: 16rpx 0 4rpx;
 }
 
 .leave-item {

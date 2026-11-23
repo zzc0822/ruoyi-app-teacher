@@ -1,17 +1,8 @@
 import { getDicts } from '@/api/system/dict/data'
 
-// 与 PC 端同一套字典口径：谈话类型/八必谈情形/关注等级都从 sys_dict 取，
+// 与 PC 端同一套字典口径：八必谈情形/关注等级都从 sys_dict 取，
 // 拉不到时才用兜底值（后端未升级或离线），避免小程序页面空白
 const FALLBACK = {
-  talk_type: [
-    { value: 'ideological', label: '思想' },
-    { value: 'academic', label: '学习' },
-    { value: 'life', label: '生活' },
-    { value: 'psychological', label: '心理' },
-    { value: 'discipline', label: '纪律' },
-    { value: 'employment', label: '就业' },
-    { value: 'other', label: '其他' }
-  ],
   talk_required_scene: [
     { value: 'key_node', label: '关键节点' },
     { value: 'disciplinary', label: '违纪处分' },
@@ -34,11 +25,10 @@ let cache = null
 export function getTalkDicts() {
   if (cache) return cache
   cache = Promise.all([
-    getDicts('talk_type'),
     getDicts('talk_required_scene'),
     getDicts('talk_care_level')
   ]).then(resList => {
-    const types = ['talk_type', 'talk_required_scene', 'talk_care_level']
+    const types = ['talk_required_scene', 'talk_care_level']
     const dicts = {}
     resList.forEach((res, i) => {
       const rows = (res && res.data) || []
@@ -48,7 +38,7 @@ export function getTalkDicts() {
     return dicts
   }).catch(() => {
     cache = null
-    return { talk_type: FALLBACK.talk_type, talk_required_scene: FALLBACK.talk_required_scene, talk_care_level: FALLBACK.talk_care_level }
+    return { talk_required_scene: FALLBACK.talk_required_scene, talk_care_level: FALLBACK.talk_care_level }
   })
   return cache
 }

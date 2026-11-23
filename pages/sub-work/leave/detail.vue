@@ -11,7 +11,8 @@
         <view class="banner-icon">{{ statusIcon }}</view>
         <text class="banner-text">{{ formatStatus(detail.approvalStatus) }}</text>
         <text class="banner-sub" v-if="detail.approvalStatus === 'supplement'">查课登记请假，等待辅导员补充</text>
-        <text class="banner-sub" v-else-if="detail.approvalLevel === 'secretary'">超过3天，需上级审批</text>
+        <text class="banner-sub" v-else-if="detail.approvalLevel === 'secretary'">超过3天，需学院书记审批</text>
+        <text class="banner-sub" v-else-if="detail.approvalLevel === 'counselor' && isLongLeave">超过3天，请转学院书记审批</text>
         <text class="banner-sub" v-else-if="detail.approvalLevel === 'counselor'">3天以内，辅导员审批</text>
       </view>
 
@@ -235,42 +236,43 @@
       </view>
 
       <!-- 请假佐证材料 -->
-      <view class="info-section" v-if="detail.leaveAttachmentList && detail.leaveAttachmentList.length > 0">
+      <view class="info-section" v-if="imageAttachments(detail.leaveAttachmentList).length > 0">
         <view class="section-title">
           <text class="title-icon">📸</text>
           <text class="title-text">请假佐证材料</text>
-          <text class="attach-count">{{ detail.leaveAttachmentList.length }}张</text>
+          <text class="attach-count">{{ imageAttachments(detail.leaveAttachmentList).length }}张</text>
         </view>
         <view class="attach-grid">
-          <view class="attach-thumb-wrap" v-for="(att, ai) in detail.leaveAttachmentList" :key="ai" @click="previewPhoto('leave', ai)">
+          <view class="attach-thumb-wrap" v-for="(att, ai) in imageAttachments(detail.leaveAttachmentList)" :key="att._key" @click="previewPhoto('leave', ai)">
             <image :src="getAttachSrc(att)" mode="aspectFill" class="attach-thumb"></image>
           </view>
         </view>
       </view>
 
       <!-- 销假佐证材料 -->
-      <view class="info-section" v-if="detail.returnAttachmentList && detail.returnAttachmentList.length > 0">
+      <view class="info-section" v-if="imageAttachments(detail.returnAttachmentList).length > 0">
         <view class="section-title">
           <text class="title-icon">📸</text>
           <text class="title-text">销假佐证材料</text>
-          <text class="attach-count">{{ detail.returnAttachmentList.length }}张</text>
+          <text class="attach-count">{{ imageAttachments(detail.returnAttachmentList).length }}张</text>
         </view>
         <view class="attach-grid">
-          <view class="attach-thumb-wrap" v-for="(att, ai) in detail.returnAttachmentList" :key="ai" @click="previewPhoto('return', ai)">
+          <view class="attach-thumb-wrap" v-for="(att, ai) in imageAttachments(detail.returnAttachmentList)" :key="att._key" @click="previewPhoto('return', ai)">
             <image :src="getAttachSrc(att)" mode="aspectFill" class="attach-thumb"></image>
           </view>
         </view>
       </view>
     </view>
 
-    <!-- 审批操作栏（仅≤3天待审批状态显示） -->
-    <view class="approval-bar" v-if="detail && detail.approvalStatus === 'pending' && detail.approvalLevel === 'counselor'">
-      <view class="approval-btn reject" @click="doApproval('rejected')">✕ 拒绝</view>
-      <view class="approval-btn approve" @click="doApproval('approved')">✓ 批准</view>
+    <!-- 审批操作栏：仅当前节点对应的角色可操作 -->
+    <view class="approval-bar" v-if="canApproveCurrent || canForwardCurrent">
+      <view class="approval-btn reject" v-if="canApproveCurrent" @click="doApproval('rejected')">✕ 拒绝</view>
+      <view class="approval-btn approve" v-if="canApproveCurrent" @click="doApproval('approved')">✓ 批准</view>
+      <view class="approval-btn forward" v-if="canForwardCurrent" @click="doApproval('forward')">转上级</view>
       <view class="approval-btn close" @click="goBack">关闭</view>
     </view>
     <!-- 非操作状态显示返回按钮（已批准未销假时附带销假入口） -->
-    <view class="back-bar" v-if="detail && (detail.approvalStatus !== 'pending' || detail.approvalLevel !== 'counselor')">
+    <view class="back-bar" v-if="detail && !canApproveCurrent && !canForwardCurrent">
       <view class="bar-row">
         <view class="return-btn" v-if="canReturn" @click="doReturnLeave">✓ 销假</view>
         <view class="back-btn" @click="goBack">返回</view>
@@ -282,18 +284,27 @@
 <script>
 import { getLeave, approvalLeave, returnLeave, updateSupplementLeave } from '@/api/work/leave'
 import { getTeacherinfoByUserId } from '@/api/work/teacherinfo'
-import { isAdmin, isSecretary } from '@/utils/role'
-import config from '@/config'
+import { isAdmin, isSecretary, isCounselor } from '@/utils/role'
+import { resolveImg } from '@/utils/image'
+
+function isDean(roles) {
+  return (roles || []).some(role => {
+    const roleName = typeof role === 'string' ? role : (role && role.roleName) || ''
+    const roleKey = typeof role === 'string' ? role : (role && role.roleKey) || ''
+    return roleName.indexOf('院长') >= 0 || String(roleKey).toLowerCase().indexOf('yuanzhang') >= 0
+  })
+}
 
 export default {
   data() {
     return {
       id: null,
       detail: null,
-      baseUrl: config.baseUrl,
       currentTeacherId: null,
       isAdminUser: false,
       isSecretaryUser: false,
+      isDeanUser: false,
+      isCounselorUser: false,
       supplementSaving: false,
       leaveTypeOptions: [
         { value: 'sick', label: '病假' },
@@ -325,6 +336,27 @@ export default {
         && !this.isSecretaryUser
         && this.detail.returnStatus !== 'returned' && this.detail.returnStatus !== 'late_returned'
     },
+    isLongLeave() {
+      return Number(this.detail && this.detail.leaveDays) > 3
+    },
+    canApproveCurrent() {
+      if (!this.detail || this.detail.approvalStatus !== 'pending') return false
+      const level = this.detail.approvalLevel || (this.isLongLeave ? 'secretary' : 'counselor')
+      if (this.isAdminUser) return true
+      if (level === 'counselor') {
+        return this.isCounselorUser
+      }
+      if (level === 'secretary') {
+        return this.isSecretaryUser || this.isDeanUser
+      }
+      return false
+    },
+    canForwardCurrent() {
+      if (!this.detail || this.detail.approvalStatus !== 'pending') return false
+      const level = this.detail.approvalLevel || (this.isLongLeave ? 'secretary' : 'counselor')
+      if (level !== 'counselor' || !this.isLongLeave) return false
+      return this.isAdminUser || this.isCounselorUser
+    },
     canSupplement() {
       if (!this.detail || this.detail.approvalStatus !== 'supplement') return false
       if (this.isAdminUser) return true
@@ -352,6 +384,8 @@ export default {
       try { roles = uni.getStorageSync('user_roles') || [] } catch (e) {}
       this.isAdminUser = isAdmin(roles)
       this.isSecretaryUser = isSecretary(roles)
+      this.isDeanUser = isDean(roles)
+      this.isCounselorUser = isCounselor(roles)
       getTeacherinfoByUserId().then(res => {
         this.currentTeacherId = res.data && res.data.teacherId
       }).catch(() => {})
@@ -488,18 +522,31 @@ export default {
         + ':' + String(date.getMinutes()).padStart(2, '0') + ':00'
     },
     doApproval(status) {
+      if (status === 'forward' && !this.canForwardCurrent) {
+        uni.showToast({ title: '当前身份无权转办该申请', icon: 'none' })
+        return
+      }
+      if (status !== 'forward' && !this.canApproveCurrent) {
+        uni.showToast({ title: '当前身份无权审批该申请', icon: 'none' })
+        return
+      }
       const statusText = { approved: '批准', rejected: '拒绝', forward: '转上级审批' }
       uni.showModal({
         title: `确认${statusText[status]}`,
         content: `${statusText[status]} ${this.detail.studentName} 的请假申请？`,
-        editable: status === 'rejected',
-        placeholderText: status === 'rejected' ? '请输入拒绝理由' : '',
+        editable: status === 'rejected' || status === 'forward',
+        placeholderText: status === 'rejected' ? '请输入拒绝理由' : (status === 'forward' ? '请输入转办意见' : ''),
         success: (res) => {
           if (res.confirm) {
+            const remark = (res.content || '').trim()
+            if ((status === 'rejected' || status === 'forward') && !remark) {
+              uni.showToast({ title: status === 'rejected' ? '请填写拒绝理由' : '请填写转办意见', icon: 'none' })
+              return
+            }
             approvalLeave({
               id: this.detail.id,
               approvalStatus: status,
-              approvalRemark: res.content || `小程序${statusText[status]}`
+              approvalRemark: remark || `小程序${statusText[status]}`
             }).then(() => {
               uni.showToast({ title: `${statusText[status]}成功`, icon: 'success' })
               this.loadDetail()
@@ -569,23 +616,25 @@ export default {
     goBack() {
       uni.navigateBack()
     },
-    previewPhoto(type, idx) {
-      const list = type === 'return' ? (this.detail.returnAttachmentList || []) : (this.detail.leaveAttachmentList || [])
-      // 预览优先使用base64
-      const urls = list.map(a => {
-        if (a.thumbnailBase64 && a.thumbnailBase64.startsWith('data:')) return a.thumbnailBase64
-        return this.baseUrl + '/profile' + a.filePath
-      })
-      uni.previewImage({ current: urls[idx] || urls[0], urls })
+    imageAttachments(list) {
+      return (list || [])
+        .filter(a => a && (!a.mediaType || a.mediaType === 'image'))
+        .map((att, index) => {
+          if (!att._key) att._key = 'att-' + (att.id != null ? att.id : index)
+          return att
+        })
     },
-    // 获取附件图片源：优先使用base64缩略图
+    previewPhoto(type, idx) {
+      const list = this.imageAttachments(type === 'return' ? this.detail.returnAttachmentList : this.detail.leaveAttachmentList)
+      const urls = list.map(a => this.getAttachSrc(a)).filter(Boolean)
+      if (urls.length === 0) return
+      uni.previewImage({ current: urls[Math.min(idx, urls.length - 1)], urls })
+    },
+    // 获取附件图片源：优先使用 base64 缩略图，否则按 /profile 根路径归一
     getAttachSrc(att) {
-      if (att.thumbnailBase64 && att.thumbnailBase64.startsWith('data:')) return att.thumbnailBase64
-      const path = att.filePath || ''
-      if (!path) return ''
-      if (path.startsWith('http://') || path.startsWith('https://')) return path
-      if (path.startsWith('/profile')) return this.baseUrl + path
-      return this.baseUrl + '/profile' + path
+      if (!att) return ''
+      if (att.thumbnailBase64 && String(att.thumbnailBase64).indexOf('data:') === 0) return att.thumbnailBase64
+      return resolveImg(att.filePath)
     }
   }
 }
@@ -682,6 +731,9 @@ export default {
 .info-cell {
   width: 50%;
   margin-bottom: 16rpx;
+  padding-right: 16rpx;
+  box-sizing: border-box;
+  min-width: 0;
 }
 
 .info-label {
@@ -694,6 +746,8 @@ export default {
 .info-value {
   font-size: 28rpx;
   color: #333;
+  line-height: 1.45;
+  word-break: break-all;
   &.highlight { color: #e43d33; font-weight: bold; }
   &.return-not_returned { color: #999; }
   &.return-returned { color: #18bc37; }
@@ -704,7 +758,8 @@ export default {
 /* 时间轴 */
 .timeline {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  gap: 8rpx;
   padding: 24rpx 16rpx;
   background: #f8f9fa;
   border-radius: 12rpx;
@@ -732,6 +787,7 @@ export default {
   display: flex;
   flex-direction: column;
   gap: 4rpx;
+  min-width: 0;
 }
 
 .node-label {
@@ -743,13 +799,16 @@ export default {
   font-size: 24rpx;
   color: #333;
   font-weight: 500;
+  line-height: 1.4;
+  word-break: break-all;
 }
 
 .timeline-line {
-  width: 60rpx;
+  width: 36rpx;
   height: 2rpx;
   background: linear-gradient(90deg, #e43d33, #18bc37);
-  margin: 0 16rpx;
+  margin: 18rpx 4rpx 0;
+  flex-shrink: 0;
 }
 
 /* 事由/审批意见 */

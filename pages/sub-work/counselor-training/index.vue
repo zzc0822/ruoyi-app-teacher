@@ -23,7 +23,7 @@
     </view>
 
     <template v-else>
-      <view class="metric-band" v-if="canTrain && currentPerson">
+      <view class="metric-band" v-if="canTrain && currentPerson && hasMetricValues">
         <view class="metric-item">
           <text class="metric-value">{{ formatDuration(currentPerson.trainingTimeSpent) }}</text>
           <text class="metric-label">训练用时</text>
@@ -82,26 +82,51 @@
             <uni-icons type="right" size="16" color="#94a3b8"></uni-icons>
           </view>
         </view>
+
+        <view class="awareness-test-card">
+          <view class="awareness-test-copy">
+            <text class="awareness-test-title">学院测试</text>
+            <text class="awareness-test-desc">扫大屏小程序码，或输入赛事码，进入班情熟知测试</text>
+          </view>
+          <button class="awareness-test-btn" @click.stop="scanAwarenessCode">
+            <uni-icons type="scan" size="17" color="#ffffff"></uni-icons>
+            <text>扫码参赛</text>
+          </button>
+        </view>
+        <view class="awareness-code-row" v-if="canTrain">
+          <input
+            v-model="awarenessCode"
+            class="code-input"
+            maxlength="12"
+            placeholder="输入学院测试码"
+            confirm-type="go"
+            @confirm="enterAwarenessCode"
+          />
+          <button class="code-button" :disabled="!awarenessCode" @click="enterAwarenessCode">进入</button>
+        </view>
+      </view>
+
+      <view class="monitor-zone" v-if="!canTrain">
+        <view class="section-heading">
+          <view>
+            <text class="section-kicker">LIVE REVIEW</text>
+            <text class="section-title">学院测试监控</text>
+          </view>
+          <text class="section-note">{{ scopeName }}</text>
+        </view>
+        <view class="monitor-card">
+          <text class="monitor-title">本学院辅导员进度与得分</text>
+          <text class="monitor-desc">下方为本学院训练与比赛汇总。实时测试监控、二维码和大屏投影请在电脑端「辅导员训练平台 > 班情熟知 > 学院测试组织」操作。</text>
+          <button class="monitor-btn" @click="openAwarenessMonitor">查看电脑端操作说明</button>
+        </view>
       </view>
 
       <view class="competition-zone" v-if="canTrain">
         <view class="section-heading">
           <view>
             <text class="section-kicker">COMPETITION</text>
-            <text class="section-title">参加比赛</text>
+            <text class="section-title">可参加的测试</text>
           </view>
-        </view>
-
-        <view class="join-code-row">
-          <input
-            v-model="joinCode"
-            class="code-input"
-            maxlength="12"
-            placeholder="输入赛事码"
-            confirm-type="go"
-            @confirm="enterCodeCompetition"
-          />
-          <button class="code-button" :disabled="!joinCode" @click="enterCodeCompetition">进入</button>
         </view>
 
         <view v-if="competitions.length" class="competition-list">
@@ -121,7 +146,7 @@
             </view>
           </view>
         </view>
-        <view v-else class="competition-empty">当前没有进行中的比赛</view>
+        <view v-else class="competition-empty">当前没有可参加的测试</view>
       </view>
 
       <view class="people-section">
@@ -237,7 +262,7 @@ export default {
       canTrain: false,
       rows: [],
       competitions: [],
-      joinCode: '',
+      awarenessCode: '',
       expandedTeacherId: null,
       recordTab: 'training',
       recordsLoading: false,
@@ -247,6 +272,12 @@ export default {
   computed: {
     currentPerson() {
       return this.rows.length ? this.rows[0] : null
+    },
+    hasMetricValues() {
+      const person = this.currentPerson
+      if (!person) return false
+      return ['trainingTimeSpent', 'trainingScore', 'competitionTimeSpent', 'competitionScore']
+        .some(key => person[key] !== null && person[key] !== undefined && person[key] !== '')
     },
     activeRecords() {
       return this.recordsByTeacher[this.expandedTeacherId] || {}
@@ -315,11 +346,61 @@ export default {
           '&mode=competition&compName=' + compName
       })
     },
-    enterCodeCompetition() {
-      const code = String(this.joinCode || '').trim().toUpperCase()
-      if (!code) return
+    scanAwarenessCode() {
+      // #ifdef MP-WEIXIN
+      uni.scanCode({
+        success: res => this.openAwarenessCode(res.result || res.path || ''),
+        fail: err => {
+          if (err && err.errMsg && err.errMsg.indexOf('cancel') !== -1) return
+          uni.showToast({ title: '扫码失败', icon: 'none' })
+        }
+      })
+      // #endif
+      // #ifndef MP-WEIXIN
+      uni.showToast({ title: '请在微信小程序内扫码', icon: 'none' })
+      // #endif
+    },
+    enterAwarenessCode() {
+      this.openAwarenessCode(this.awarenessCode)
+    },
+    openAwarenessCode(raw) {
+      let code = ''
+      const value = String(raw || '').trim()
+      if (!value) return
+      try {
+        const query = value.indexOf('?') >= 0 ? value.split('?')[1] : value
+        const params = {}
+        query.split('&').forEach(pair => {
+          const idx = pair.indexOf('=')
+          if (idx > 0) params[decodeURIComponent(pair.slice(0, idx))] = decodeURIComponent(pair.slice(idx + 1))
+        })
+        code = params.scene || params.code || ''
+      } catch (e) {
+        code = ''
+      }
+      if (!code) {
+        const match = value.match(/awareness\/play\/([^?&/]+)/i)
+        if (match) {
+          try { code = decodeURIComponent(match[1]) } catch (e) { code = match[1] }
+        }
+      }
+      if (!code) code = value.replace(/^#/, '').trim()
+      if (!code) {
+        uni.showToast({ title: '未识别到测试码', icon: 'none' })
+        return
+      }
+      code = code.trim().toUpperCase()
+      this.awarenessCode = code
       uni.navigateTo({
         url: '/pages/sub-work/class-awareness/competition?code=' + encodeURIComponent(code)
+      })
+    },
+    openAwarenessMonitor() {
+      uni.showModal({
+        title: '学院测试监控',
+        content: '电脑端进入「辅导员训练平台 > 班情熟知 > 学院测试组织」，可创建测试、显示小程序码、投影大屏并查看实时进度与得分。',
+        showCancel: false,
+        confirmText: '知道了'
       })
     },
     async togglePerson(person) {
@@ -568,6 +649,105 @@ export default {
 .competition-item:active,
 .person-head:active {
   background: #f8fafc;
+}
+
+.awareness-test-card {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 16rpx;
+  padding: 20rpx 22rpx;
+  border: 1rpx solid #bfe3d9;
+  border-radius: 14rpx;
+  background: #f1faf6;
+}
+
+.awareness-test-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.awareness-test-title {
+  color: #0f766e;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.awareness-test-desc {
+  margin-top: 6rpx;
+  color: #56736d;
+  font-size: 20rpx;
+  line-height: 1.45;
+}
+
+.awareness-test-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  width: 178rpx;
+  height: 68rpx;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0 12rpx;
+  border-radius: 10rpx;
+  background: #0f766e;
+  color: #ffffff;
+  font-size: 22rpx;
+  line-height: 68rpx;
+}
+
+.awareness-test-btn:active {
+  background: #115e59;
+}
+
+.awareness-code-row {
+  display: flex;
+  gap: 14rpx;
+  margin-top: 14rpx;
+  padding: 14rpx;
+  border: 1rpx solid #e1e9e6;
+  border-radius: 14rpx;
+  background: #ffffff;
+}
+
+.monitor-zone {
+  margin: 28rpx 24rpx 0;
+}
+
+.monitor-card {
+  padding: 28rpx;
+  border: 1rpx solid #dbe7e2;
+  border-radius: 14rpx;
+  background: #ffffff;
+}
+
+.monitor-title {
+  display: block;
+  color: #0f172a;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.monitor-desc {
+  display: block;
+  margin-top: 10rpx;
+  color: #64748b;
+  font-size: 22rpx;
+  line-height: 1.6;
+}
+
+.monitor-btn {
+  height: 68rpx;
+  margin: 20rpx 0 0;
+  padding: 0 24rpx;
+  border-radius: 10rpx;
+  background: #0f766e;
+  color: #ffffff;
+  font-size: 23rpx;
+  line-height: 68rpx;
 }
 
 .training-icon {

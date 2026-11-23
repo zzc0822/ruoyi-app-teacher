@@ -9,6 +9,11 @@
       <text class="state-action">点击重试</text>
     </view>
 
+    <view v-else-if="unavailable" class="page-state" @click="reload">
+      <text>{{ unavailableText }}</text>
+      <text class="state-action">点击重试</text>
+    </view>
+
     <template v-else>
       <view class="hero-card">
         <view class="hero-kicker">
@@ -359,6 +364,12 @@ export default {
     },
     isCollegeView() {
       return this.overview.viewType === 'COLLEGE'
+    },
+    unavailable() {
+      return this.overview.viewType === 'NONE'
+    },
+    unavailableText() {
+      return this.overview.message || '当前账号未配置心理健康业务范围'
     },
     showTabs() {
       return this.counselors.length > 0

@@ -7,19 +7,20 @@
         <!-- 学院汇总卡片 -->
         <view class="summary-cards">
           <!-- 总人数 + 男生/女生 -->
-          <view class="summary-card-item summary-card-main" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+          <view class="summary-card-item summary-card-main" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);"
+                @click="openSummaryDrilldown('total')">
             <view class="card-content">
               <view class="card-row">
                 <text class="card-label-top">总人数</text>
                 <text class="card-num-big">{{ summaryData.totalStudents }}</text>
               </view>
               <view class="card-row-sub">
-                <view class="sub-item">
+                <view class="sub-item" @click.stop="openSummaryDrilldown('male')">
                   <text class="sub-num">{{ summaryData.maleCount }}</text>
                   <text class="sub-label">男生</text>
                 </view>
                 <view class="sub-divider"></view>
-                <view class="sub-item">
+                <view class="sub-item" @click.stop="openSummaryDrilldown('female')">
                   <text class="sub-num">{{ summaryData.femaleCount }}</text>
                   <text class="sub-label">女生</text>
                 </view>
@@ -28,23 +29,24 @@
           </view>
           
           <!-- 党员/团员/群众 -->
-          <view class="summary-card-item summary-card-main" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+          <view class="summary-card-item summary-card-main" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);"
+                @click="openSummaryDrilldown('party')">
             <view class="card-content">
               <view class="card-row">
                 <text class="card-label-top">政治面貌</text>
               </view>
               <view class="card-row-sub">
-                <view class="sub-item">
+                <view class="sub-item" @click.stop="openSummaryDrilldown('party')">
                   <text class="sub-num">{{ summaryData.partyMemberCount }}</text>
                   <text class="sub-label">党员</text>
                 </view>
                 <view class="sub-divider"></view>
-                <view class="sub-item">
+                <view class="sub-item" @click.stop="openSummaryDrilldown('league')">
                   <text class="sub-num">{{ summaryData.leagueMemberCount }}</text>
                   <text class="sub-label">团员</text>
                 </view>
                 <view class="sub-divider"></view>
-                <view class="sub-item">
+                <view class="sub-item" @click.stop="openSummaryDrilldown('mass')">
                   <text class="sub-num">{{ summaryData.massCount }}</text>
                   <text class="sub-label">群众</text>
                 </view>
@@ -53,14 +55,16 @@
           </view>
           
           <!-- 班级分布+总数 -->
-          <view class="summary-card-item summary-card-main" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
+          <view class="summary-card-item summary-card-main" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);"
+                @click="openSummaryDrilldown('allClasses')">
             <view class="card-content">
               <view class="card-row">
                 <text class="card-label-top">班级总数</text>
                 <text class="card-num-big">{{ summaryData.totalClasses }}</text>
               </view>
               <view class="card-row-sub" v-if="gradeClassStats.length > 0">
-                <view class="sub-item" v-for="(grade, index) in gradeClassStats" :key="index">
+                <view class="sub-item" v-for="(grade, index) in gradeClassStats" :key="index"
+                      @click.stop="openGradeDrilldown(grade.grade)">
                   <text class="sub-num">{{ grade.classCount }}</text>
                   <text class="sub-label">{{ grade.grade.substring(2, 4) }}</text>
                 </view>
@@ -107,13 +111,14 @@
               <text class="chart-subtitle">{{ majorStats.length }}个专业</text>
             </view>
             <view class="major-bar-chart">
-              <view class="major-bar-item" v-for="(item, index) in majorStats" :key="index">
+              <view class="major-bar-item" v-for="(item, index) in majorStats" :key="index"
+                    @click="openMajorDrilldown(item)">
                 <view class="major-bar-info">
                   <text class="major-bar-name">{{ item.majorName }}</text>
                   <text class="major-bar-class-count" v-if="item.classCount > 0">{{ item.classCount }}个班</text>
                   <!-- 男女生人数显示在专业名称同一行 -->
-                  <text class="gender-male">♂{{ item.maleCount || 0 }}</text>
-                  <text class="gender-female">♀{{ item.femaleCount || 0 }}</text>
+                  <text class="gender-male" @click.stop="openMajorGenderDrilldown(item, '1')">♂{{ item.maleCount || 0 }}</text>
+                  <text class="gender-female" @click.stop="openMajorGenderDrilldown(item, '2')">♀{{ item.femaleCount || 0 }}</text>
                 </view>
                 <view class="major-bar-wrapper">
                   <view class="major-bar-bg">
@@ -135,7 +140,8 @@
               <text class="chart-subtitle">{{ counselorPieData.length }}位辅导员</text>
             </view>
             <view class="counselor-bar-list" v-if="counselorPieData.length > 0">
-              <view class="counselor-bar-item" v-for="(item, index) in displayedCounselors" :key="index">
+              <view class="counselor-bar-item" v-for="(item, index) in displayedCounselors" :key="index"
+                    @click="openCounselorDrilldown(item)">
                 <view class="counselor-bar-label">
                   <view class="counselor-bar-dot" :style="'background:' + item.color"></view>
                   <text class="counselor-bar-name">{{ item.name }}</text>
@@ -176,7 +182,7 @@
                 <text class="major-code">{{ major.zydm }}</text>
               </view>
               <view class="header-right">
-                <view class="major-total">
+                <view class="major-total" @click.stop="openMajorDrilldown(major)">
                   <text class="total-num">{{ major.studentCount }}</text>
                   <text class="total-label">人</text>
                 </view>
@@ -188,14 +194,14 @@
             <view v-if="expandedMajors[major.zydm]">
               <!-- 性别统计 -->
               <view class="gender-stats">
-              <view class="gender-item male">
+              <view class="gender-item male" @click="openMajorGenderDrilldown(major, '1')">
                 <text class="gender-icon">♂</text>
                 <text class="gender-num">{{ major.maleCount || 0 }}</text>
                 <text class="gender-label">男生</text>
                 <text class="gender-percent">{{ major.malePercent || 0 }}%</text>
               </view>
               <view class="gender-divider"></view>
-              <view class="gender-item female">
+              <view class="gender-item female" @click="openMajorGenderDrilldown(major, '2')">
                 <text class="gender-icon">♀</text>
                 <text class="gender-num">{{ major.femaleCount || 0 }}</text>
                 <text class="gender-label">女生</text>
@@ -205,15 +211,16 @@
             
             <!-- 班级统计 -->
             <view class="class-stats">
-              <view class="class-stat-item">
+              <view class="class-stat-item" @click="openMajorDrilldown(major)">
                 <text class="class-stat-num">{{ major.classCount }}</text>
                 <text class="class-stat-label">班级总数</text>
               </view>
-              <view class="class-stat-item" v-if="major.gradeClasses && major.gradeClasses.length > 0">
+              <view class="class-stat-item" v-if="major.gradeClasses && major.gradeClasses.length > 0"
+                    @click="openMajorDrilldown(major)">
                 <text class="class-stat-num">{{ major.gradeClasses.length }}</text>
                 <text class="class-stat-label">年级数</text>
               </view>
-              <view class="class-stat-item">
+              <view class="class-stat-item" @click="openMajorDrilldown(major)">
                 <text class="class-stat-num">{{ major.avgClassSize || 0 }}</text>
                 <text class="class-stat-label">平均班额</text>
               </view>
@@ -223,7 +230,8 @@
             <view class="grade-distribution" v-if="major.gradeClasses && major.gradeClasses.length > 0">
               <text class="grade-title">年级分布</text>
               <view class="grade-list">
-                <view class="grade-item" v-for="grade in major.gradeClasses" :key="grade.grade">
+                <view class="grade-item" v-for="grade in major.gradeClasses" :key="grade.grade"
+                      @click="openMajorGradeDrilldown(major, grade.grade)">
                   <text class="grade-name">{{ grade.grade }}级</text>
                   <text class="grade-classes">{{ grade.classCount }}个班</text>
                   <text class="grade-students">{{ grade.studentCount }}人</text>
@@ -234,7 +242,8 @@
             <!-- 班级列表 -->
             <view class="class-list-preview" v-if="major.classes && major.classes.length > 0">
               <text class="class-list-title">班级列表</text>
-              <view class="class-item" v-for="cls in major.classes" :key="cls.bjdm">
+              <view class="class-item" v-for="cls in major.classes" :key="cls.bjdm"
+                    @click="openClassDrilldown(cls)">
                 <view class="class-dot" :style="'background:' + getClassColor(cls)"></view>
                 <text class="class-name">{{ cls.bjjc || cls.bjname }}</text>
                 <text class="class-count">{{ cls.bcrs }}人</text>
@@ -278,14 +287,14 @@
           <view class="major-header-tree" @click="toggleSecretaryMajor(major.zydm)">
             <text class="major-expand-icon">{{ secretaryExpandedMajors[major.zydm] ? '▼' : '▶' }}</text>
             <text class="major-tree-name">{{ major.majorName }}</text>
-            <text class="major-tree-count">{{ major.totalStudents }}人</text>
+            <text class="major-tree-count" @click.stop="openMajorDrilldown({ zydm: major.zydm, majorName: major.majorName })">{{ major.totalStudents }}人</text>
           </view>
           <view v-if="secretaryExpandedMajors[major.zydm]" class="class-tree-list">
             <view class="class-tree-item" :class="{ active: activeBjdm === cls.bjdm }"
               v-for="cls in major.classes" :key="cls.bjdm" @click="selectClass(cls.bjdm)">
               <view class="class-tree-dot" :style="'background:' + classColors[mIdx % classColors.length]"></view>
               <text class="class-tree-name">{{ cls.bjjc || cls.bjname }}</text>
-              <text class="class-tree-count">{{ cls.bcrs || 0 }}</text>
+              <text class="class-tree-count" @click.stop="openClassDrilldown(cls)">{{ cls.bcrs || 0 }}</text>
             </view>
           </view>
         </view>
@@ -295,19 +304,20 @@
       <!-- 总览模式 -->
       <template v-if="activeBjdm === ''">
         <view class="teacher-stats-section">
-          <view class="teacher-stats-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+          <view class="teacher-stats-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);"
+                @click="openSummaryDrilldown('total')">
             <view class="tsc-content">
               <view class="tsc-row">
                 <text class="tsc-label">总人数</text>
                 <text class="tsc-num">{{ teacherStats.totalStudents }}</text>
               </view>
               <view class="tsc-sub">
-                <view class="tsc-sub-item">
+                <view class="tsc-sub-item" @click.stop="openSummaryDrilldown('male')">
                   <text class="tsc-sub-num">{{ teacherStats.maleCount }}</text>
                   <text class="tsc-sub-label">♂ 男生</text>
                 </view>
                 <view class="tsc-sub-divider"></view>
-                <view class="tsc-sub-item">
+                <view class="tsc-sub-item" @click.stop="openSummaryDrilldown('female')">
                   <text class="tsc-sub-num">{{ teacherStats.femaleCount }}</text>
                   <text class="tsc-sub-label">♀ 女生</text>
                 </view>
@@ -328,7 +338,7 @@
             <text class="stu-name link">{{ stu.studentName }}</text>
             <text :class="['stu-sex', stu.genderName === '男' ? 'male' : stu.genderName === '女' ? 'female' : 'unknown']">{{ stu.genderName === '男' ? '♂' : stu.genderName === '女' ? '♀' : '?' }}</text>
             <text class="stu-xh">{{ stu.xh }}</text>
-            <text class="stu-zzmm">{{ stu.zzmmName || '-' }}</text>
+            <text class="stu-zzmm">{{ zzmmText(stu) }}</text>
             <text class="stu-cls">{{ stu.className }}</text>
           </view>
         </view>
@@ -348,12 +358,14 @@
             <text class="ch-name">{{ activeClass.bjname }}</text>
           </view>
           <view class="ch-row2">
-            <text class="ch-gender">♂{{ activeClass.nans || 0 }} ♀{{ activeClass.nvsh || 0 }} 共{{ activeClass.bcrs || 0 }}人</text>
+            <text class="ch-gender" @click="openClassGenderDrilldown('1')">♂{{ activeClass.nans || 0 }}</text>
+            <text class="ch-gender" @click="openClassGenderDrilldown('2')">♀{{ activeClass.nvsh || 0 }}</text>
+            <text class="ch-gender" @click="openClassDrilldown(activeClass)">共{{ activeClass.bcrs || 0 }}人</text>
           </view>
         </view>
         <view class="card" v-if="classLeaves.length > 0">
           <text class="card-title">今日请假 ({{ classLeaves.length }})</text>
-          <view class="leave-row" v-for="(item, idx) in classLeaves" :key="idx">
+          <view class="leave-row" v-for="(item, idx) in classLeaves" :key="idx" @click="openLeaveStudent(item)">
             <text class="lr-name">{{ item.studentName }}</text>
             <text class="lr-type">{{ formatLeaveType(item.leaveType) }}</text>
             <text class="lr-days">{{ item.leaveDays }}天</text>
@@ -366,7 +378,7 @@
               <text class="stu-idx">{{ idx + 1 }}</text>
               <text class="stu-name link">{{ stu.studentName }}</text>
               <text :class="['stu-sex', stu.genderName === '男' ? 'male' : stu.genderName === '女' ? 'female' : 'unknown']">{{ stu.genderName === '男' ? '♂' : stu.genderName === '女' ? '♀' : '?' }}</text>
-              <text class="stu-zzmm">{{ stu.zzmmName || '政治面貌未录入' }}</text>
+              <text class="stu-zzmm">{{ zzmmText(stu) }}</text>
               <text :class="['stu-status', isOnLeave(stu.xh) ? 'on-leave' : 'on-campus']">
                 {{ isOnLeave(stu.xh) ? '请假' : '在校' }}
               </text>
@@ -435,19 +447,20 @@
         <!-- 统计汇总模块 -->
         <view class="teacher-stats-section">
           <!-- 总人数 + 性别 -->
-          <view class="teacher-stats-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+          <view class="teacher-stats-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);"
+                @click="openSummaryDrilldown('total')">
             <view class="tsc-content">
               <view class="tsc-row">
                 <text class="tsc-label">总人数</text>
                 <text class="tsc-num">{{ teacherStats.totalStudents }}</text>
               </view>
               <view class="tsc-sub">
-                <view class="tsc-sub-item">
+                <view class="tsc-sub-item" @click.stop="openSummaryDrilldown('male')">
                   <text class="tsc-sub-num">{{ teacherStats.maleCount }}</text>
                   <text class="tsc-sub-label">♂ 男生</text>
                 </view>
                 <view class="tsc-sub-divider"></view>
-                <view class="tsc-sub-item">
+                <view class="tsc-sub-item" @click.stop="openSummaryDrilldown('female')">
                   <text class="tsc-sub-num">{{ teacherStats.femaleCount }}</text>
                   <text class="tsc-sub-label">♀ 女生</text>
                 </view>
@@ -455,23 +468,24 @@
             </view>
           </view>
           <!-- 政治面貌 -->
-          <view class="teacher-stats-card" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+          <view class="teacher-stats-card" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);"
+                @click="openSummaryDrilldown('party')">
             <view class="tsc-content">
               <view class="tsc-row">
                 <text class="tsc-label">政治面貌</text>
               </view>
               <view class="tsc-sub">
-                <view class="tsc-sub-item">
+                <view class="tsc-sub-item" @click.stop="openSummaryDrilldown('party')">
                   <text class="tsc-sub-num">{{ teacherStats.partyMember }}</text>
                   <text class="tsc-sub-label">党员</text>
                 </view>
                 <view class="tsc-sub-divider"></view>
-                <view class="tsc-sub-item">
+                <view class="tsc-sub-item" @click.stop="openSummaryDrilldown('league')">
                   <text class="tsc-sub-num">{{ teacherStats.leagueMember }}</text>
                   <text class="tsc-sub-label">团员</text>
                 </view>
                 <view class="tsc-sub-divider"></view>
-                <view class="tsc-sub-item">
+                <view class="tsc-sub-item" @click.stop="openSummaryDrilldown('mass')">
                   <text class="tsc-sub-num">{{ teacherStats.mass }}</text>
                   <text class="tsc-sub-label">群众</text>
                 </view>
@@ -512,7 +526,7 @@
             <text class="stu-name link">{{ stu.studentName }}</text>
             <text :class="['stu-sex', stu.genderName === '男' ? 'male' : stu.genderName === '女' ? 'female' : 'unknown']">{{ stu.genderName === '男' ? '♂' : stu.genderName === '女' ? '♀' : '?' }}</text>
             <text class="stu-xh">{{ stu.xh }}</text>
-            <text class="stu-zzmm">{{ stu.zzmmName || '-' }}</text>
+            <text class="stu-zzmm">{{ zzmmText(stu) }}</text>
             <text class="stu-cls">{{ stu.className }}</text>
           </view>
         </view>
@@ -536,14 +550,16 @@
             <text class="ch-name">{{ activeClass.bjname }}</text>
           </view>
           <view class="ch-row2">
-            <text class="ch-gender">♂{{ activeClass.nans || 0 }} ♀{{ activeClass.nvsh || 0 }} 共{{ activeClass.bcrs || 0 }}人</text>
+            <text class="ch-gender" @click="openClassGenderDrilldown('1')">♂{{ activeClass.nans || 0 }}</text>
+            <text class="ch-gender" @click="openClassGenderDrilldown('2')">♀{{ activeClass.nvsh || 0 }}</text>
+            <text class="ch-gender" @click="openClassDrilldown(activeClass)">共{{ activeClass.bcrs || 0 }}人</text>
           </view>
         </view>
 
         <!-- 今日请假 -->
         <view class="card" v-if="classLeaves.length > 0">
           <text class="card-title">今日请假 ({{ classLeaves.length }})</text>
-          <view class="leave-row" v-for="(item, idx) in classLeaves" :key="idx">
+          <view class="leave-row" v-for="(item, idx) in classLeaves" :key="idx" @click="openLeaveStudent(item)">
             <text class="lr-name">{{ item.studentName }}</text>
             <text class="lr-type">{{ formatLeaveType(item.leaveType) }}</text>
             <text class="lr-days">{{ item.leaveDays }}天</text>
@@ -558,7 +574,7 @@
               <text class="stu-idx">{{ idx + 1 }}</text>
               <text class="stu-name link">{{ stu.studentName }}</text>
               <text :class="['stu-sex', stu.genderName === '男' ? 'male' : stu.genderName === '女' ? 'female' : 'unknown']">{{ stu.genderName === '男' ? '♂' : stu.genderName === '女' ? '♀' : '?' }}</text>
-              <text class="stu-zzmm">{{ stu.zzmmName || '政治面貌未录入' }}</text>
+              <text class="stu-zzmm">{{ zzmmText(stu) }}</text>
               <text :class="['stu-status', isOnLeave(stu.xh) ? 'on-leave' : 'on-campus']">
                 {{ isOnLeave(stu.xh) ? '请假' : '在校' }}
               </text>
@@ -615,6 +631,17 @@
                 <text class="dp-top-meta-item">{{ detailStu.phone || '电话未录入' }}</text>
               </view>
             </view>
+          </view>
+
+          <view class="dp-archive-entry" @click="openStudentArchive">
+            <view class="dp-archive-icon">
+              <uni-icons type="person-filled" size="18" color="#2563eb"></uni-icons>
+            </view>
+            <view class="dp-archive-main">
+              <text class="dp-archive-title">学生完整档案</text>
+              <text class="dp-archive-sub">基本信息 · 家庭信息 · 个人信息</text>
+            </view>
+            <uni-icons type="right" size="16" color="#94a3b8"></uni-icons>
           </view>
 
           <view class="dp-switch">
@@ -710,7 +737,7 @@
               </view>
               <view class="dp-cell">
                 <text class="dp-label">校区</text>
-                <text class="dp-value">{{ detailStu.xq || '-' }}</text>
+                <text class="dp-value">{{ dictLabel(campusOptions, detailStu.campus) }}</text>
               </view>
             </view>
           </view>
@@ -744,7 +771,7 @@
                 </view>
                 <view class="dp-context-item">
                   <text class="dp-context-label">政治面貌</text>
-                  <text class="dp-context-value">{{ detailStu.zzmmName || '-' }}</text>
+                  <text class="dp-context-value">{{ zzmmText(detailStu) }}</text>
                 </view>
               </view>
 
@@ -819,6 +846,49 @@
       </view>
     </view>
 
+    <!-- 统计下钻：学生名单 -->
+    <uni-popup ref="studentDrilldownPopup" type="bottom">
+      <view class="student-drilldown-popup">
+        <view class="sd-header">
+          <view class="sd-title-wrap">
+            <text class="sd-title">{{ drilldownTitle }}</text>
+            <text class="sd-sub">{{ drilldownSubtitle || '统计下钻' }}</text>
+          </view>
+          <view class="sd-close" @click="closeStudentDrilldown">
+            <uni-icons type="closeempty" size="20" color="#64748b"></uni-icons>
+          </view>
+        </view>
+        <view class="sd-summary">
+          <text class="sd-count">{{ drilldownTotal }}</text>
+          <text class="sd-count-label">名学生</text>
+        </view>
+        <scroll-view scroll-y class="sd-scroll" @scrolltolower="loadMoreDrilldown">
+          <view class="sd-student" v-for="stu in drilldownStudents" :key="stu.xh" @click="openDrilldownStudent(stu)">
+            <view class="sd-avatar" :class="stu.gender === '1' ? 'is-male' : stu.gender === '2' ? 'is-female' : ''">
+              <text>{{ (stu.studentName || '?').substring(0, 1) }}</text>
+            </view>
+            <view class="sd-main">
+              <view class="sd-row1">
+                <text class="sd-name">{{ stu.studentName || '未命名' }}</text>
+                <text class="sd-gender">{{ stu.genderName || (stu.gender === '1' ? '男' : stu.gender === '2' ? '女' : '未知') }}</text>
+                <text class="sd-zzmm">{{ zzmmText(stu) }}</text>
+              </view>
+              <view class="sd-row2">
+                <text class="sd-xh">{{ stu.xh }}</text>
+                <text class="sd-class">{{ stu.className || stu.bjjc || '班级未录入' }}</text>
+              </view>
+            </view>
+            <uni-icons type="right" size="15" color="#cbd5e1"></uni-icons>
+          </view>
+          <view v-if="drilldownLoading" class="sd-state">加载中...</view>
+          <view v-else-if="drilldownError" class="sd-state sd-state-error" @click="loadDrilldownPage(true)">{{ drilldownError }}</view>
+          <view v-else-if="!drilldownStudents.length" class="sd-state">当前统计下暂无学生</view>
+          <view v-else-if="!drilldownHasMore" class="sd-state">已显示全部 {{ drilldownStudents.length }} 人</view>
+          <view class="sd-bottom-space"></view>
+        </scroll-view>
+      </view>
+    </uni-popup>
+
     <!-- 全部班级列表弹窗 -->
     <uni-popup ref="allClassesPopup" type="bottom">
       <view class="all-classes-popup">
@@ -829,7 +899,7 @@
           </view>
         </view>
         <scroll-view scroll-y class="popup-content">
-          <view class="popup-class-item" v-for="cls in currentMajorClasses" :key="cls.bjdm">
+          <view class="popup-class-item" v-for="cls in currentMajorClasses" :key="cls.bjdm" @click="openClassDrilldown(cls)">
             <view class="popup-class-dot" :style="'background:' + getClassColor(cls)"></view>
             <view class="popup-class-info">
               <text class="popup-class-name">{{ cls.bjjc || cls.bjname }}</text>
@@ -849,7 +919,7 @@
 <script>
 import { getMyClasses, getClassStudents } from '@/api/work/classcheck'
 import { listLeave } from '@/api/work/leave'
-import { listStuinfo, getCollegeClassTreeByRole, getStudentPortrait } from '@/api/student/stuinfo'
+import { listStuinfo, getStuinfo, getCollegeClassTreeByRole, getStudentPortrait } from '@/api/student/stuinfo'
 import { getRoleViewConfig } from '@/utils/roleViewConfig'
 import { isSecretary } from '@/utils/role'
 import { getCollegeSummary, getStatsByMajor, getStatsByCounselor } from '@/api/student/stats'
@@ -863,6 +933,8 @@ export default {
       // 字典选项（民族、学籍状态）
       mzOptions: [],
       xjztOptions: [],
+      zzmmOptions: [],
+      campusOptions: [],
       classList: [],
       activeBjdm: '',
       sidebarExpanded: true,
@@ -922,7 +994,19 @@ export default {
         partyMember: 0,
         leagueMember: 0,
         mass: 0
-      }
+      },
+      // 统计下钻学生名单
+      drilldownTitle: '',
+      drilldownSubtitle: '',
+      drilldownStudents: [],
+      drilldownTotal: 0,
+      drilldownPageNum: 1,
+      drilldownPageSize: 50,
+      drilldownLoading: false,
+      drilldownHasMore: false,
+      drilldownError: '',
+      drilldownQuery: null,
+      drilldownRequestId: 0
     }
   },
   computed: {
@@ -1048,22 +1132,192 @@ export default {
         const options = (res.data || []).map(d => ({ label: d.dictLabel, value: d.dictValue }))
         if (options.length) this.xjztOptions = options
       }).catch(() => {})
+      getDicts('sys_zzmm').then(res => {
+        const options = (res.data || []).map(d => ({ label: d.dictLabel, value: d.dictValue }))
+        if (options.length) this.zzmmOptions = options
+      }).catch(() => {})
+      getDicts('base_campus').then(res => {
+        const options = (res.data || []).map(d => ({ label: d.dictLabel, value: d.dictValue }))
+        if (options.length) this.campusOptions = options
+      }).catch(() => {})
+    },
+    dictLabel(options, value) {
+      if (value == null || value === '') return '-'
+      const key = String(value).trim()
+      const hit = options.find(o => String(o.value) === key)
+      return hit ? hit.label : value
+    },
+    zzmmText(stu) {
+      if (!stu) return '-'
+      return stu.zzmmName || this.dictLabel(this.zzmmOptions, stu.zzmmEff || stu.zzmm)
     },
     nzText(nz) {
       if (!nz) return '-'
-      const hit = this.mzOptions.find(o => o.value === nz)
-      return hit ? hit.label : nz
+      return this.dictLabel(this.mzOptions, nz)
     },
     xjztText(xjzt) {
       if (!xjzt) return '-'
-      const hit = this.xjztOptions.find(o => o.value === xjzt)
-      return hit ? hit.label : xjzt
+      return this.dictLabel(this.xjztOptions, xjzt)
     },
     // 截断文本，超过指定长度显示省略号
     truncateText(text, maxLength) {
       if (!text) return ''
       if (text.length <= maxLength) return text
       return text.substring(0, maxLength) + '...'
+    },
+
+    openSummaryDrilldown(type) {
+      const cases = {
+        total: { title: '全部学生', query: {} },
+        male: { title: '男生', query: { gender: '1' } },
+        female: { title: '女生', query: { gender: '2' } },
+        party: { title: '党员', query: { params: { zzmmList: '2,3' } } },
+        league: { title: '团员', query: { params: { zzmmList: '1' } } },
+        mass: { title: '群众', query: { params: { zzmmList: '0,4' } } },
+        allClasses: { title: '全部班级学生', query: {} }
+      }
+      const hit = cases[type]
+      if (!hit) return
+      this.openStudentDrilldown({ title: hit.title, query: hit.query })
+    },
+
+    openGradeDrilldown(grade) {
+      const value = String(grade || '').replace(/级$/, '')
+      if (!value) return
+      this.openStudentDrilldown({ title: value + '级学生', query: { grade: value } })
+    },
+
+    openMajorDrilldown(major) {
+      if (!major || !major.zydm) {
+        uni.showToast({ title: '专业代码缺失', icon: 'none' })
+        return
+      }
+      this.openStudentDrilldown({ title: major.majorName || '专业学生', query: { zydm: major.zydm } })
+    },
+
+    openMajorGenderDrilldown(major, gender) {
+      if (!major || !major.zydm) return
+      const label = gender === '1' ? '男生' : '女生'
+      this.openStudentDrilldown({
+        title: (major.majorName || '专业') + ' · ' + label,
+        query: { zydm: major.zydm, gender }
+      })
+    },
+
+    openMajorGradeDrilldown(major, grade) {
+      if (!major || !major.zydm) return
+      const value = String(grade || '').replace(/级$/, '')
+      if (!value) return
+      this.openStudentDrilldown({
+        title: (major.majorName || '专业') + ' · ' + value + '级',
+        query: { zydm: major.zydm, grade: value }
+      })
+    },
+
+    openCounselorDrilldown(item) {
+      if (!item || !item.counselorId) {
+        uni.showToast({ title: '辅导员信息缺失', icon: 'none' })
+        return
+      }
+      this.openStudentDrilldown({
+        title: item.name || '辅导员学生',
+        // 辅导员统计口径只算在校学生，下钻明细保持同一口径
+        query: { xjzt: '0', params: { counselorId: item.counselorId } }
+      })
+    },
+
+    openClassDrilldown(cls) {
+      if (!cls || !cls.bjdm) {
+        // 书记非侧边栏视图的班级对象沿用 bjdm 字段，这里保留同一套参数
+        uni.showToast({ title: '班级信息缺失', icon: 'none' })
+        return
+      }
+      this.openStudentDrilldown({
+        title: cls.bjjc || cls.bjname || cls.className || '班级学生',
+        query: { bjdm: cls.bjdm, xjzt: '0' }
+      })
+    },
+
+    openClassGenderDrilldown(gender) {
+      const cls = this.activeClass || {}
+      if (!cls.bjdm) return
+      const label = gender === '1' ? '男生' : '女生'
+      this.openStudentDrilldown({
+        title: (cls.bjname || cls.bjjc || '班级') + ' · ' + label,
+        query: { bjdm: cls.bjdm, gender, xjzt: '0' }
+      })
+    },
+
+    openLeaveStudent(item) {
+      if (!item || !item.xh) return
+      const hit = this.studentList.find(stu => stu.xh === item.xh)
+      if (hit) {
+        this.showDetail(hit)
+        return
+      }
+      getStuinfo(item.xh).then(res => {
+        if (res.data) this.showDetail(res.data)
+      }).catch(() => {})
+    },
+
+    openStudentDrilldown({ title, subtitle = '', query = {} }) {
+      this.drilldownRequestId += 1
+      this.drilldownTitle = title || '学生名单'
+      this.drilldownSubtitle = subtitle
+      this.drilldownQuery = { ...query }
+      if (query.params) this.drilldownQuery.params = { ...query.params }
+      this.drilldownStudents = []
+      this.drilldownTotal = 0
+      this.drilldownPageNum = 1
+      this.drilldownHasMore = true
+      this.drilldownError = ''
+      this.drilldownLoading = false
+      this.$nextTick(() => {
+        if (this.$refs.studentDrilldownPopup) this.$refs.studentDrilldownPopup.open()
+      })
+      this.loadDrilldownPage(true)
+    },
+
+    loadDrilldownPage(reset) {
+      if (this.drilldownLoading) return
+      const requestId = this.drilldownRequestId
+      const pageNum = reset ? 1 : this.drilldownPageNum
+      this.drilldownLoading = true
+      this.drilldownError = ''
+      const query = {
+        pageNum,
+        pageSize: this.drilldownPageSize,
+        ...(this.drilldownQuery || {})
+      }
+      listStuinfo(query).then(res => {
+        if (requestId !== this.drilldownRequestId) return
+        const rows = res.rows || []
+        this.drilldownStudents = reset ? rows : this.drilldownStudents.concat(rows)
+        this.drilldownTotal = Number(res.total || this.drilldownStudents.length)
+        this.drilldownPageNum = pageNum + 1
+        this.drilldownHasMore = this.drilldownStudents.length < this.drilldownTotal
+        this.drilldownLoading = false
+      }).catch(err => {
+        if (requestId !== this.drilldownRequestId) return
+        this.drilldownLoading = false
+        this.drilldownError = (err && (err.message || err.msg)) || '学生名单加载失败，点击重试'
+      })
+    },
+
+    loadMoreDrilldown() {
+      if (this.drilldownLoading || !this.drilldownHasMore) return
+      this.loadDrilldownPage(false)
+    },
+
+    openDrilldownStudent(stu) {
+      if (!stu || !stu.xh) return
+      this.showDetail(stu)
+    },
+
+    closeStudentDrilldown() {
+      this.drilldownRequestId += 1
+      this.drilldownLoading = false
+      if (this.$refs.studentDrilldownPopup) this.$refs.studentDrilldownPopup.close()
     },
     
     // 显示专业的全部班级列表
@@ -1163,6 +1417,7 @@ export default {
         
         // 辅导员统计：后端已过滤 studentCount<=0 并计算好 percent，前端直接渲染
         this.counselorPieData = (counselorRes.data || []).map((c, i) => ({
+          counselorId: c.counselorId,
           name: c.counselorName || c.fdyName || c.fdyname || ('辅导员' + (c.counselorId || '')),
           value: c.studentCount || 0,
           percent: c.percent || 0,
@@ -1399,10 +1654,12 @@ export default {
         getClassStudents(cls.bjdm).then(res => {
           const students = res.data || []
           students.forEach(stu => {
-            const zzmm = stu.zzmm || stu.zzmmName || ''
-            if (zzmm.indexOf('党员') >= 0 || zzmm === '1' || zzmm === '2') {
+            // 列表与下钻都按有效政治面貌(zzmmEff)统计：3=正式党员, 2=预备党员, 1=团员, 其余为群众
+            const zzmm = String(stu.zzmmEff || stu.zzmm || '')
+            const zzmmName = stu.zzmmName || ''
+            if (zzmm === '2' || zzmm === '3' || zzmmName.indexOf('党员') >= 0) {
               partyMember++
-            } else if (zzmm.indexOf('团员') >= 0 || zzmm === '3') {
+            } else if (zzmm === '1' || zzmmName.indexOf('团员') >= 0) {
               leagueMember++
             } else {
               mass++
@@ -1626,7 +1883,7 @@ export default {
       if (item.type === 'student') {
         this.showDetail(item.data)
       } else if (item.type === 'major') {
-        this.showMajorDetail(item.data)
+        this.openMajorDrilldown(item.data)
       } else if (item.type === 'class') {
         this.selectClass(item.data.bjdm)
       }
@@ -1675,6 +1932,12 @@ export default {
       this.portraitLoading = false
       this.detailVisible = true
       this.loadStudentPortrait(stu.xh)
+    },
+    openStudentArchive() {
+      const xh = this.detailStu && this.detailStu.xh
+      if (!xh) return
+      this.detailVisible = false
+      uni.navigateTo({ url: '/pages/sub-work/stuinfo/detail?xh=' + xh })
     },
     switchDetailMode(mode) {
       this.detailMode = mode
@@ -2390,6 +2653,47 @@ export default {
   font-size: 21rpx;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.dp-archive-entry {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-bottom: 24rpx;
+  padding: 20rpx 24rpx;
+  border: 1rpx solid #dbeafe;
+  border-radius: 12rpx;
+  background: #f5f9ff;
+}
+
+.dp-archive-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 10rpx;
+  background: #e0edff;
+}
+
+.dp-archive-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 4rpx;
+}
+
+.dp-archive-title {
+  color: #1d4ed8;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.dp-archive-sub {
+  color: #64748b;
+  font-size: 20rpx;
 }
 
 .dp-grid {
@@ -4085,5 +4389,199 @@ export default {
   color: #999;
   flex-shrink: 0;
   margin-left: 8rpx;
+}
+
+/* ===== 统计下钻学生名单 ===== */
+.student-drilldown-popup {
+  display: flex;
+  flex-direction: column;
+  max-height: 78vh;
+  background: #fff;
+  border-radius: 24rpx 24rpx 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.sd-header {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 26rpx 32rpx 18rpx;
+  border-bottom: 1rpx solid #eef2f7;
+}
+
+.sd-title-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.sd-title {
+  display: block;
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.sd-sub {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 22rpx;
+  color: #94a3b8;
+}
+
+.sd-close {
+  width: 52rpx;
+  height: 52rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sd-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8rpx;
+  padding: 16rpx 32rpx;
+  background: #f8fafc;
+}
+
+.sd-count {
+  font-size: 38rpx;
+  font-weight: 700;
+  color: #2563eb;
+  line-height: 1;
+}
+
+.sd-count-label {
+  font-size: 22rpx;
+  color: #64748b;
+}
+
+.sd-scroll {
+  height: 58vh;
+}
+
+.sd-student {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  padding: 22rpx 32rpx;
+  border-bottom: 1rpx solid #f1f5f9;
+}
+
+.sd-student:active {
+  background: #f8fafc;
+}
+
+.sd-avatar {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: #e2e8f0;
+  color: #475569;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.sd-avatar.is-male {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.sd-avatar.is-female {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.sd-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.sd-row1 {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  min-width: 0;
+}
+
+.sd-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1e293b;
+  flex-shrink: 0;
+}
+
+.sd-gender {
+  font-size: 21rpx;
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.sd-zzmm {
+  font-size: 21rpx;
+  color: #2563eb;
+  background: #eff6ff;
+  padding: 2rpx 10rpx;
+  border-radius: 6rpx;
+  flex-shrink: 0;
+}
+
+.sd-row2 {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 6rpx;
+  min-width: 0;
+}
+
+.sd-xh {
+  font-size: 21rpx;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.sd-class {
+  font-size: 21rpx;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sd-state {
+  padding: 56rpx 32rpx;
+  text-align: center;
+  font-size: 24rpx;
+  color: #94a3b8;
+}
+
+.sd-state-error {
+  color: #b45309;
+}
+
+.sd-bottom-space {
+  height: 24rpx;
+}
+
+.summary-card-main:active,
+.major-bar-item:active,
+.counselor-bar-item:active,
+.gender-item:active,
+.class-stat-item:active,
+.class-item:active,
+.grade-item:active,
+.tsc-sub-item:active,
+.ch-gender:active,
+.leave-row:active {
+  opacity: 0.72;
+}
+
+.ch-gender {
+  margin-right: 18rpx;
 }
 </style>

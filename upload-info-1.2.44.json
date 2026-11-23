@@ -1,0 +1,27 @@
+{
+  "size": {
+    "total": 3160827,
+    "packages": [
+      {
+        "name": "TOTAL",
+        "size": 3160827
+      },
+      {
+        "name": "main",
+        "size": 1342620
+      },
+      {
+        "name": "/pages/common/",
+        "size": 3625
+      },
+      {
+        "name": "/pages/sub-mine/",
+        "size": 126657
+      },
+      {
+        "name": "/pages/sub-work/",
+        "size": 1687925
+      }
+    ]
+  }
+}

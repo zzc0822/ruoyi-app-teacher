@@ -101,7 +101,8 @@
       </scroll-view>
       <view class="wb-search" v-if="tab === 'rooms'">
         <uni-icons type="search" size="14" color="#94a3b8" />
-        <input v-model="keyword" class="search-input" placeholder="房号 / 宿舍长 / 学生" @confirm="loadRooms" />
+        <input v-model="keyword" class="search-input" placeholder="房号 / 宿舍长 / 学生" confirm-type="search"
+               @confirm="loadRooms" />
       </view>
     </view>
 
@@ -147,7 +148,7 @@
           </view>
         </view>
         <view class="empty-tip" v-if="!loading && filteredRooms.length === 0">
-          <text>{{ tab === 'patrol' ? '当前筛选下没有待巡查宿舍' : '你带的班级暂无在住宿舍' }}</text>
+          <text>{{ tab === 'patrol' ? '当前筛选下没有待巡查宿舍' : (searching ? '没有找到匹配的宿舍或在住学生' : '你带的班级暂无在住宿舍') }}</text>
         </view>
       </block>
 
@@ -250,14 +251,12 @@ export default {
       const i = this.overview.issues || {}
       return Number(i.openCount || 0) + Number(i.processingCount || 0)
     },
+    searching() {
+      return !!String(this.keyword || '').trim()
+    },
     filteredRooms() {
-      const keyword = String(this.keyword || '').trim().toLowerCase()
       return this.rooms.filter(room => {
         if (this.buildingId && Number(room.buildingId) !== Number(this.buildingId)) return false
-        if (keyword) {
-          const text = [room.roomNo, room.roomCode, room.dormHeadName, room.buildingName].join(' ').toLowerCase()
-          if (text.indexOf(keyword) === -1) return false
-        }
         if (this.tab !== 'patrol' || !this.roomState) return true
         if (this.roomState === 'untouched') return !room.todayRecordId
         if (this.roomState === 'checked') return !!room.todayRecordId
@@ -287,7 +286,7 @@ export default {
       this.loading = true
       return Promise.all([
         getDormWorkbenchOverview({}),
-        listDormWorkbenchRooms({ buildingId: this.buildingId || undefined }),
+        listDormWorkbenchRooms({ buildingId: this.buildingId || undefined, keyword: this.searchKeyword() }),
         listDormIssues({ pageNum: 1, pageSize: 50, openFlag: '1' })
       ]).then(([overviewRes, roomsRes, issuesRes]) => {
         if (overviewRes.code === 200) {
@@ -304,9 +303,12 @@ export default {
       }).catch(() => {})
     },
     loadRooms() {
-      listDormWorkbenchRooms({ buildingId: this.buildingId || undefined }).then(res => {
+      listDormWorkbenchRooms({ buildingId: this.buildingId || undefined, keyword: this.searchKeyword() }).then(res => {
         if (res.code === 200) this.rooms = res.data || []
       }).catch(() => {})
+    },
+    searchKeyword() {
+      return String(this.keyword || '').trim() || undefined
     },
     loadBuildings() {
       listDormBuildings({}).then(res => {

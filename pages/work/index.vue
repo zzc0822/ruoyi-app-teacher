@@ -38,7 +38,7 @@
       <view v-if="counselorProgressLoading" class="progress-state">
         <text>数据加载中...</text>
       </view>
-      <view v-else-if="counselorProgressError" class="progress-state" @click.stop="loadCounselorProgress">
+      <view v-else-if="counselorProgressError" class="progress-state" @click.stop="loadHomeSummary">
         <text>{{ counselorProgressError }}</text>
         <text class="progress-retry">点击重试</text>
       </view>
@@ -89,8 +89,8 @@
       </template>
     </view>
 
-    <!-- 欠费催缴：学院书记看总览，辅导员看本人学生 -->
-    <view class="tuition-module" v-if="showTuition" @click="goTuition">
+    <!-- 欠费催缴：学院书记看总览，辅导员看本人学生；收缴率达到目标后归入专项工作 -->
+    <view class="tuition-module" v-if="showTuition && !tuitionAchieved" @click="goTuition">
       <view class="tuition-module-main">
         <view class="tuition-module-icon">
           <uni-icons type="wallet" size="24" color="#ffffff"></uni-icons>
@@ -111,8 +111,8 @@
       </view>
     </view>
 
-    <!-- 心理健康：辅导员看本人测评督促与访谈跟踪，学院书记看辅导员进度 -->
-    <view class="psych-module" v-if="showPsych" @click="goPsych">
+    <!-- 心理健康：辅导员看本人测评督促与访谈跟踪，学院书记看辅导员进度；测评完成后归入专项工作 -->
+    <view class="psych-module" v-if="showPsych && !psychAchieved" @click="goPsych">
       <view class="psych-module-main">
         <view class="psych-module-icon">
           <uni-icons type="heart-filled" size="24" color="#ffffff"></uni-icons>
@@ -120,38 +120,17 @@
         <view class="psych-module-copy">
           <view class="psych-module-title-row">
             <text class="psych-module-title">心理健康</text>
-            <text class="psych-module-tag">{{ psychViewMode === 'college' ? '学院进度' : '我的学生' }}</text>
+            <text class="psych-module-tag">{{ psychScopeMissing ? '待配置' : (psychViewMode === 'college' ? '学院进度' : '我的学生') }}</text>
           </view>
           <text class="psych-module-sub">{{ psychSummaryText }}</text>
         </view>
         <uni-icons type="right" size="18" color="#0f766e"></uni-icons>
       </view>
-      <view class="psych-module-meta" v-if="psychOverview">
+      <view class="psych-module-meta" v-if="psychOverview && !psychScopeMissing">
         <text>待测评 {{ psychStats.assessmentPending || 0 }}</text>
         <text>待访谈 {{ psychStats.surveyOpen || 0 }}</text>
         <text>追踪逾期 {{ psychStats.surveyFollowUpDue || 0 }}</text>
       </view>
-    </view>
-
-    <!-- 辅导员训练平台：书记查看学院成绩，辅导员训练与参赛 -->
-    <view
-      class="training-platform-section"
-      v-if="showCounselorTraining"
-      @click="goCounselorTraining"
-    >
-      <view class="training-platform-mark">
-        <uni-icons type="star-filled" size="24" color="#ffffff"></uni-icons>
-      </view>
-      <view class="training-platform-copy">
-        <view class="training-platform-title-row">
-          <text class="training-platform-title">辅导员训练平台</text>
-          <text class="training-platform-tag">{{ isTopSecretaryRole ? '学院成绩' : '训练与比赛' }}</text>
-        </view>
-        <text class="training-platform-sub">
-          {{ isTopSecretaryRole ? '查看本学院辅导员的训练及比赛用时与成绩' : '班情熟知、案例研讨、谈心谈话和比赛' }}
-        </text>
-      </view>
-      <uni-icons type="right" size="18" color="#0f766e"></uni-icons>
     </view>
 
     <!-- 辅导员毕业班级管理 -->
@@ -172,6 +151,52 @@
       <view class="graduation-module-meta">
         <text>仅展示本人带班学生</text>
         <text>默认 {{ defaultGraduateYear }} 届</text>
+      </view>
+    </view>
+
+    <!-- 辅导员成长：与 PC「我的工作台 > 辅导员成长」对齐，训练统一收在训练平台下 -->
+    <view class="func-section growth-section" v-if="showCounselorTraining">
+      <view class="section-header" @click="growthCollapsed = !growthCollapsed">
+        <text class="section-title">{{ isTopSecretaryRole ? '辅导员训练' : '辅导员成长' }}</text>
+        <view class="collapse-arrow">
+          <uni-icons :type="growthCollapsed ? 'down' : 'up'" size="18" color="#999"></uni-icons>
+        </view>
+      </view>
+      <view v-if="!growthCollapsed">
+        <view class="training-platform-section" @click="goCounselorTraining">
+          <view class="training-platform-mark">
+            <uni-icons type="star-filled" size="24" color="#ffffff"></uni-icons>
+          </view>
+          <view class="training-platform-copy">
+            <view class="training-platform-title-row">
+              <text class="training-platform-title">辅导员训练平台</text>
+              <text class="training-platform-tag">{{ isTopSecretaryRole ? '学院成绩' : '训练与比赛' }}</text>
+            </view>
+            <text class="training-platform-sub">
+              {{ isTopSecretaryRole ? '查看本学院辅导员的训练及比赛用时与成绩' : '班情熟知、案例研讨、谈心谈话和比赛' }}
+            </text>
+          </view>
+          <uni-icons type="right" size="18" color="#0f766e"></uni-icons>
+        </view>
+      </view>
+    </view>
+
+    <!-- 专项工作：阶段性任务达标后，从首页大卡片收口为菜单入口 -->
+    <view class="func-section special-section" v-if="specialItems.length">
+      <view class="section-header" @click="specialCollapsed = !specialCollapsed">
+        <text class="section-title">专项工作</text>
+        <view class="collapse-arrow">
+          <uni-icons :type="specialCollapsed ? 'down' : 'up'" size="18" color="#999"></uni-icons>
+        </view>
+      </view>
+      <view class="func-grid" v-if="!specialCollapsed">
+        <view class="func-item" v-for="item in specialItems" :key="item.key" @click="item.action">
+          <view :class="['func-icon', 'icon-' + item.color]">
+            <uni-icons :type="item.icon" size="26" color="#fff"></uni-icons>
+          </view>
+          <text class="func-name">{{ item.name }}</text>
+          <text class="func-state">{{ item.note }}</text>
+        </view>
       </view>
     </view>
 
@@ -314,10 +339,6 @@
 <script>
 import { getRoleViewConfig } from '@/utils/roleViewConfig'
 import { getWorkDashboard } from '@/api/work/dashboard'
-import { getCounselorWorkProgress } from '@/api/work/counselorProgress'
-import { getTuitionOverview } from '@/api/work/tuition'
-import { getPsychWorkbench } from '@/api/work/psych'
-import { getRandomQuote } from '@/api/work/workquote'
 import { roleMixin } from '@/utils/roleSystem'
 import { getMyMiniConfig } from '@/api/system/miniConfig'
 import { getMyClasses } from '@/api/affair/headteacher'
@@ -356,6 +377,8 @@ export default {
       editingCommon: false,
       studentCollapsed: false,
       teachingCollapsed: false,
+      specialCollapsed: false,
+      growthCollapsed: false,
       htCollapsed: false,
       partyCollapsed: false,
       commonKeys: [],
@@ -365,13 +388,10 @@ export default {
       htClassList: [],
       // 书记角色相关
       isSecretaryRole: false,
-      counselorProgress: null,
+      homeSummary: { psych: {}, tuition: {}, counselorProgress: {}, specialItems: [] },
+      homeLoading: false,
       counselorProgressLoading: false,
       counselorProgressError: '',
-      tuitionOverview: null,
-      tuitionLoading: false,
-      psychOverview: null,
-      psychLoading: false,
       pendingList: [],
       // 学工金句
       workQuote: {
@@ -392,31 +412,62 @@ export default {
     showTeaching() { return !!(this.miniConfig.teaching && this.miniConfig.teaching.enabled) },
     showCounselorProgress() { return this.isSecretaryRole || this.isCounselorRole },
     showCounselorTraining() { return this.isSecretaryRole || this.isCounselorRole },
-    showTuition() { return this.isSecretaryRole || this.isCounselorRole },
-    showPsych() { return this.isSecretaryRole || this.isCounselorRole },
-    psychViewMode() { return this.isSecretaryRole ? 'college' : 'mine' },
-    psychStats() { return (this.psychOverview && this.psychOverview.stats) || {} },
+    showTuition() {
+      return (this.isSecretaryRole || this.isCounselorRole)
+        && (!this.tuitionOverview || this.tuitionOverview.enabled !== false)
+    },
+    showPsych() {
+      return (this.isSecretaryRole || this.isCounselorRole)
+        && (!this.psychOverview || this.psychOverview.enabled !== false)
+    },
+    psychOverview() {
+      const value = this.homeSummary.psych
+      return value && Object.keys(value).length ? value : null
+    },
+    psychViewMode() {
+      return (this.psychOverview && this.psychOverview.viewMode) || (this.isSecretaryRole ? 'college' : 'mine')
+    },
+    psychStats() { return this.psychOverview || {} },
+    psychScopeMissing() {
+      return !!(this.psychOverview && this.psychOverview.configured === false)
+    },
+    psychAchieved() {
+      return !!(this.psychOverview && this.psychOverview.achieved)
+    },
     psychSummaryText() {
-      if (this.psychLoading) return '心理概况加载中...'
-      if (!this.psychOverview) return '测评督促、访谈跟进和持续追踪'
-      const stats = this.psychStats
-      const rate = Number(stats.assessmentRate || 0)
-      if (this.psychViewMode === 'college') {
-        const counselors = (this.psychOverview.counselors || []).length
-        return `覆盖 ${counselors} 名辅导员 · 测评完成率 ${rate.toFixed(1).replace('.0', '')}%`
-      }
-      return `本人带班未完成测评 ${stats.assessmentPending || 0} 人 · 待访谈 ${stats.surveyOpen || 0} 人`
+      if (this.homeLoading) return '心理概况加载中...'
+      if (!this.psychOverview || !this.psychOverview.summary) return '测评督促、访谈跟进和持续追踪'
+      return this.psychOverview.summary
     },
-    tuitionViewMode() { return this.isSecretaryRole ? 'college' : 'mine' },
+    tuitionOverview() {
+      const value = this.homeSummary.tuition
+      return value && Object.keys(value).length ? value : null
+    },
+    tuitionViewMode() {
+      return (this.tuitionOverview && this.tuitionOverview.viewMode) || (this.isSecretaryRole ? 'college' : 'mine')
+    },
+    tuitionCollectionRate() {
+      const rate = this.tuitionOverview && this.tuitionOverview.rate
+      return rate === null || rate === undefined ? null : Number(rate)
+    },
+    tuitionAchieved() {
+      return !!(this.tuitionOverview && this.tuitionOverview.achieved)
+    },
+    specialItems() {
+      const meta = {
+        psych: { icon: 'heart-filled', color: 'green', action: this.goPsych },
+        tuition: { icon: 'wallet', color: 'orange', action: this.goTuition }
+      }
+      return (this.homeSummary.specialItems || [])
+        .filter(item => (item.key === 'psych' && this.showPsych) || (item.key === 'tuition' && this.showTuition))
+        .map(item => Object.assign({}, item, meta[item.key] || {}))
+    },
     tuitionSummaryText() {
-      if (this.tuitionLoading) return '欠费概况加载中...'
-      if (!this.tuitionOverview) return '查看欠费名单、跟进状态和缓交节点'
-      const overview = this.tuitionOverview
-      if (this.tuitionViewMode === 'college') {
-        return `覆盖 ${overview.counselorCount || 0} 名辅导员 · 已联系 ${overview.touchedCount || 0}/${overview.studentCount || 0} 人`
-      }
-      return `本人负责 ${overview.studentCount || 0} 名学生 · 待跟进 ${overview.pendingCount || 0} 人`
+      if (this.homeLoading) return '欠费概况加载中...'
+      if (!this.tuitionOverview || !this.tuitionOverview.summary) return '查看欠费名单、跟进状态和缓交节点'
+      return this.tuitionOverview.summary
     },
+    counselorProgress() { return this.homeSummary.counselorProgress || null },
     progressBoard() { return this.counselorProgress && this.counselorProgress.board },
     progressViewMode() { return (this.counselorProgress && this.counselorProgress.viewMode) || 'none' },
     progressMinePerson() {
@@ -424,7 +475,7 @@ export default {
       return counselors && counselors.length ? counselors[0] : null
     },
     progressHasData() {
-      return !!(this.progressBoard && this.progressBoard.counselors && this.progressBoard.counselors.length)
+      return !!(this.counselorProgress && this.counselorProgress.hasData)
     },
     progressTitle() { return this.progressViewMode === 'mine' ? '我的本周工作' : '辅导员工作进展' },
     progressMeta() {
@@ -489,15 +540,7 @@ export default {
     if (this.isHeadteacherRole) {
       this.loadHtClasses()
     }
-    if (this.showCounselorProgress) {
-      this.loadCounselorProgress()
-    }
-    if (this.showTuition) {
-      this.loadTuitionOverview()
-    }
-    if (this.showPsych) {
-      this.loadPsychOverview()
-    }
+    this.loadHomeSummary()
 
     this.refreshOfflineSummary()
     uni.$on('offlineQueueChanged', this.refreshOfflineSummary)
@@ -508,11 +551,8 @@ export default {
     this.$nextTick(() => this.syncQuoteLayout())
     this.refreshOfflineSummary()
     flushOfflineQueue()
-    // 首页已经展示学院统计，工作台只刷新金句等轻量信息。
-    this.loadWorkQuote()
-    if (this.showCounselorProgress) {
-      this.loadCounselorProgress()
-    }
+    // 首页各模块数字统一由工作台聚合接口返回，避免多接口拼装。
+    this.loadHomeSummary()
   },
   beforeDestroy() {
     uni.$off('offlineQueueChanged', this.refreshOfflineSummary)
@@ -630,27 +670,30 @@ export default {
       // 使用 store 中的用户信息
       this.teacherName = this.$store.getters.name || ''
     },
-    // 工作台不再重复展示首页统计，仅保留接口中的金句。
-    loadWorkQuote() {
-      return getWorkDashboard().then(res => {
+    // 首页聚合：一次请求获取心理、欠费、辅导员进展、专项工作和金句。
+    loadHomeSummary() {
+      if (this.homeLoading) return
+      this.homeLoading = true
+      this.counselorProgressLoading = true
+      this.counselorProgressError = ''
+      return getWorkDashboard({ modules: true }).then(res => {
         const data = (res && res.data) || {}
+        this.homeSummary = {
+          psych: data.psych || {},
+          tuition: data.tuition || {},
+          counselorProgress: data.counselorProgress || {},
+          specialItems: data.specialItems || []
+        }
         if (data.workQuote) {
           this.workQuote = {
             text: data.workQuote.text || '用心做教育,用爱育未来',
             author: data.workQuote.author || '学工团队'
           }
         }
-      })
-    },
-    loadCounselorProgress() {
-      if (this.counselorProgressLoading) return
-      this.counselorProgressLoading = true
-      this.counselorProgressError = ''
-      getCounselorWorkProgress().then(res => {
-        this.counselorProgress = (res && res.data) || null
       }).catch(() => {
-        this.counselorProgressError = '辅导员工作进展加载失败'
+        this.counselorProgressError = '工作台数据加载失败'
       }).finally(() => {
+        this.homeLoading = false
         this.counselorProgressLoading = false
       })
     },
@@ -659,31 +702,8 @@ export default {
       const value = filter && filter !== 'all' ? '?filter=' + filter : ''
       uni.navigateTo({ url: '/pages/sub-work/counselor-progress/index' + value })
     },
-    loadTuitionOverview() {
-      if (this.tuitionLoading) return
-      this.tuitionLoading = true
-      getTuitionOverview().then(res => {
-        const data = (res && res.data) || {}
-        this.tuitionOverview = data.overview || null
-      }).catch(() => {
-        this.tuitionOverview = null
-      }).finally(() => {
-        this.tuitionLoading = false
-      })
-    },
     goTuition() {
       uni.navigateTo({ url: '/pages/sub-work/tuition/index' })
-    },
-    loadPsychOverview() {
-      if (this.psychLoading) return
-      this.psychLoading = true
-      getPsychWorkbench().then(res => {
-        this.psychOverview = (res && res.data) || null
-      }).catch(() => {
-        this.psychOverview = null
-      }).finally(() => {
-        this.psychLoading = false
-      })
     },
     goPsych() {
       uni.navigateTo({ url: '/pages/sub-work/psych/index' })
@@ -722,24 +742,6 @@ export default {
     },
     displayCount(value) {
       return value === null || value === undefined || value === '' ? '--' : value
-    },
-    // 随机选择一条金句（从后端获取）
-    refreshQuote() {
-      getRandomQuote().then(res => {
-        if (res.data) {
-          this.workQuote = {
-            text: res.data.text || '用心做教育,用爱育未来',
-            author: res.data.author || '学工团队'
-          }
-
-        }
-      }).catch(() => {
-        // 如果接口失败，使用默认金句
-        this.workQuote = {
-          text: '用心做教育,用爱育未来',
-          author: '学工团队'
-        }
-      })
     },
     // 格式化时间
     formatTime(timeStr) {
@@ -996,6 +998,10 @@ page {
 
 .training-platform-section:active {
   background: #edf8f4;
+}
+
+.growth-section .training-platform-section {
+  margin: 0;
 }
 
 .training-platform-mark {
@@ -1566,6 +1572,12 @@ page {
 .func-name {
   font-size: 24rpx;
   color: #333;
+}
+
+.func-state {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: #94a3b8;
 }
 
 .func-badge {

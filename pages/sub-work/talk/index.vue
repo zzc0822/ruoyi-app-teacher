@@ -25,7 +25,7 @@
           </view>
         </view>
       </view>
-      <view class="add-btn-col" @click="goAdd">
+      <view class="add-btn-col" v-if="canAddTalk" @click="goAdd">
         <uni-icons type="plusempty" size="28" color="#fff"></uni-icons>
         <text class="add-btn-label">新增</text>
       </view>
@@ -59,7 +59,7 @@
         <text class="due-title">{{ dueList.length }} 名学生到期未跟进</text>
         <text class="due-toggle" v-if="dueList.length > 3" @click="showAllDue = !showAllDue">{{ showAllDue ? '收起' : '展开全部' }}</text>
       </view>
-      <view class="due-item" v-for="(d, di) in visibleDueList" :key="d.xh + '-' + d.talkId" @click="goTalk(d.talkId)">
+      <view class="due-item" v-for="(d, di) in visibleDueList" :key="d._key" @click="goTalk(d.talkId)">
         <text class="due-name">{{ d.studentName || d.xh }}</text>
         <text class="due-scene" v-if="d.requiredScene">{{ sceneLabelOf(d.requiredScene) }}</text>
         <text class="due-care" v-if="d.careLevel === '2'">高危</text>
@@ -192,16 +192,13 @@
           </view>
           <view class="item-meta">
             <text :class="['item-category', 'cat-' + (item.talkCategory || 'daily')]">{{ formatTalkCategory(item.talkCategory) }}</text>
-            <text :class="['item-role', 'role-' + (item.recorderRole || 'counselor')]">{{ (item.recorderRole === 'headteacher' ? '班主任' : '辅导员') }}{{ item.writable === false ? '·' + (item.talkName || '') : '' }}</text>
+            <text :class="['item-role', 'role-' + (item.recorderRole || 'counselor')]">{{ item.talkName || (item.recorderRole === 'headteacher' ? '班主任' : '辅导员') }}</text>
             <text class="item-info">{{ item.studentCount || 0 }}人</text>
             <text class="item-info" v-if="item.talkTime">{{ formatTime(item.talkTime) }}</text>
             <text class="item-info" v-if="item.shareCount > 0">共享{{ item.shareCount }}人</text>
           </view>
           <view class="item-detail" v-if="item.talkPlace">
             <text class="item-place">📍 {{ item.talkPlace }}</text>
-          </view>
-          <view class="item-detail" v-if="item.talkType">
-            <text class="item-types">📋 {{ formatTalkTypes(item.talkType) }}</text>
           </view>
           <!-- 八必谈标注：情形 + 最高关注等级 + 高危未闭环 -->
           <view class="item-annot" v-if="annotOf(item).scenes.length || annotOf(item).care || annotOf(item).pending">
@@ -237,6 +234,7 @@
 import { listTalk, getPendingTalks, getSceneCoverage, getDueFollowUp } from '@/api/work/talk'
 import { getModuleOverview, getModuleStatsByCounselor } from '@/api/student/moduleStats'
 import { isSecretary } from '@/utils/role'
+import { checkPermi } from '@/utils/permission'
 import { attachmentUrl, parseTime } from '@/utils/common'
 import { getTalkDicts, dictLabel } from '@/utils/talkDict'
 import config from '@/config'
@@ -257,7 +255,7 @@ export default {
       sceneCoverage: [],
       dueList: [],
       showAllDue: false,
-      dicts: { talk_type: [], talk_required_scene: [], talk_care_level: [] },
+      dicts: { talk_required_scene: [], talk_care_level: [] },
       stats: { total: 0, pending: 0, ongoing: 0, completed: 0 },
       isSecretaryRole: false,
       showStatsOverview: true,
@@ -267,6 +265,10 @@ export default {
     }
   },
   computed: {
+    // 与 PC 一致：没有 stumanage:talk:add 不显示新增入口
+    canAddTalk() {
+      return checkPermi(['stumanage:talk:add'])
+    },
     completionRate() {
       const total = this.personalStats.total || 0
       const completed = this.personalStats.completed || 0
@@ -384,7 +386,10 @@ export default {
         this.sceneCoverage = res.data || []
       }).catch(() => {})
       getDueFollowUp(this.viewScope ? { viewScope: this.viewScope } : undefined).then(res => {
-        this.dueList = res.data || []
+        this.dueList = (res.data || []).map((item, index) => ({
+          ...item,
+          _key: 'due-' + (item.talkId || item.xh || index)
+        }))
       }).catch(() => {})
     },
     annotOf(item) {
@@ -461,10 +466,6 @@ export default {
     formatUrgency(val) {
       const map = { overdue: '已逾期', today: '今日截止', tomorrow: '明日截止', normal: '常规' }
       return map[val] || ''
-    },
-    formatTalkTypes(val) {
-      if (!val) return ''
-      return val.split(',').map(v => dictLabel(this.dicts, 'talk_type', v)).join('、')
     },
     formatTime(val) {
       if (!val) return ''

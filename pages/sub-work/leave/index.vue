@@ -27,11 +27,11 @@
     <!-- 统计概览 -->
     <view class="stats-overview" v-if="showStatsOverview">
       <view class="overview-header" @click="showStatsOverview = false">
-        <text class="overview-title">{{ isSecretaryRole ? '按辅导员分组统计' : '我的统计' }}</text>
+        <text class="overview-title">{{ isCollegeLeaderRole ? '按辅导员分组统计' : '我的统计' }}</text>
         <text class="overview-toggle">收起 ↑</text>
       </view>
       <!-- 书记视图：按辅导员分组 -->
-      <view v-if="isSecretaryRole" class="counselor-stats-list">
+      <view v-if="isCollegeLeaderRole" class="counselor-stats-list">
         <view class="counselor-stat-item" v-for="(item, idx) in counselorStats" :key="idx">
           <view class="counselor-stat-header">
             <view class="counselor-rank" :class="'rank-' + (idx < 3 ? idx + 1 : 'n')">{{ idx + 1 }}</view>
@@ -76,7 +76,7 @@
       </view>
     </view>
     <view class="stats-overview-mini" v-if="!showStatsOverview" @click="showStatsOverview = true">
-      <text class="mini-title">{{ isSecretaryRole ? '辅导员统计' : '我的统计' }}</text>
+      <text class="mini-title">{{ isCollegeLeaderRole ? '辅导员统计' : '我的统计' }}</text>
       <text class="mini-toggle">展开 ↓</text>
     </view>
 
@@ -169,7 +169,10 @@
         <view class="approval-flow">
           <view class="flow-line">
             <text class="flow-role">辅导员</text>
-            <text class="flow-name">{{ formatCounselor(item) }}</text>
+            <view class="flow-name-wrap">
+              <text class="flow-name">{{ item.counselorName || '未分配' }}</text>
+              <text class="flow-phone" v-if="item.counselorPhone">{{ item.counselorPhone }}</text>
+            </view>
             <text :class="['flow-state', counselorStageClass(item)]">{{ counselorStageText(item) }}</text>
           </view>
           <view class="flow-line" v-if="hasSecretaryStage(item)">
@@ -200,10 +203,11 @@
             销假：{{ formatReturnStatus(item.returnStatus) }}
           </text>
         </view>
-        <!-- ≤3天待审批操作按钮 -->
-        <view class="item-actions" v-if="item.approvalStatus === 'pending' && item.approvalLevel === 'counselor'" @click.stop>
-          <view class="action-btn approve-btn" @click="quickApprove(item, $event)">批准</view>
-          <view class="action-btn reject-btn" @click="quickReject(item, $event)">拒绝</view>
+        <!-- 仅当前身份可处理的节点显示审批操作 -->
+        <view class="item-actions" v-if="canApproveItem(item) || canForwardItem(item)" @click.stop>
+          <view class="action-btn approve-btn" v-if="canApproveItem(item)" @click="quickApprove(item, $event)">批准</view>
+          <view class="action-btn reject-btn" v-if="canApproveItem(item)" @click="quickReject(item, $event)">拒绝</view>
+          <view class="action-btn forward-btn" v-if="canForwardItem(item)" @click="quickForward(item, $event)">转上级</view>
           <view class="action-btn detail-btn" @click="goDetail(item)">详情</view>
         </view>
       </view>
@@ -218,13 +222,20 @@
 <script>
 import { listLeave, approvalLeave } from '@/api/work/leave'
 import { getModuleOverview, getModuleStatsByCounselor } from '@/api/student/moduleStats'
-import { isSecretary } from '@/utils/role'
-import config from '@/config'
+import { isSecretary, isCounselor, isAdmin } from '@/utils/role'
+import { resolveImg } from '@/utils/image'
+
+function isDean(roles) {
+  return (roles || []).some(role => {
+    const roleName = typeof role === 'string' ? role : (role && role.roleName) || ''
+    const roleKey = typeof role === 'string' ? role : (role && role.roleKey) || ''
+    return roleName.indexOf('院长') >= 0 || String(roleKey).toLowerCase().indexOf('yuanzhang') >= 0
+  })
+}
 
 export default {
   data() {
     return {
-      baseUrl: config.baseUrl,
       activeTab: 'all',
       searchKey: '',
       queryParam: {
@@ -249,12 +260,18 @@ export default {
       selectedStudent: null,
       // 统计概览
       isSecretaryRole: false,
+      isDeanRole: false,
+      isCounselorRole: false,
+      isAdminRole: false,
       showStatsOverview: true,
       counselorStats: [],
       personalStats: { total: 0, pending: 0, approved: 0, rejected: 0 }
     }
   },
   computed: {
+    isCollegeLeaderRole() {
+      return this.isSecretaryRole || this.isDeanRole
+    },
     approvalRate() {
       const total = this.personalStats.total || 0
       const approved = this.personalStats.approved || 0
@@ -278,10 +295,13 @@ export default {
         }
       }
       this.isSecretaryRole = isSecretary(roles)
+      this.isDeanRole = isDean(roles)
+      this.isCounselorRole = isCounselor(roles)
+      this.isAdminRole = isAdmin(roles)
       this.loadOverviewStats()
     },
     loadOverviewStats() {
-      if (this.isSecretaryRole) {
+      if (this.isCollegeLeaderRole) {
         getModuleStatsByCounselor('leave').then(res => {
           const data = res.data || []
           this.counselorStats = data.sort((a, b) => (b.total || 0) - (a.total || 0))
@@ -466,7 +486,32 @@ export default {
     goDetail(item) {
       uni.navigateTo({ url: `/pages/sub-work/leave/detail?id=${item.id}` })
     },
+    isLongLeave(item) {
+      return Number(item && item.leaveDays) > 3
+    },
+    canApproveItem(item) {
+      if (!item || item.approvalStatus !== 'pending') return false
+      const level = item.approvalLevel || (this.isLongLeave(item) ? 'secretary' : 'counselor')
+      if (this.isAdminRole) return true
+      if (level === 'counselor') {
+        return this.isCounselorRole
+      }
+      if (level === 'secretary') {
+        return this.isSecretaryRole || this.isDeanRole
+      }
+      return false
+    },
+    canForwardItem(item) {
+      if (!item || item.approvalStatus !== 'pending') return false
+      const level = item.approvalLevel || (this.isLongLeave(item) ? 'secretary' : 'counselor')
+      if (level !== 'counselor' || !this.isLongLeave(item)) return false
+      return this.isAdminRole || this.isCounselorRole
+    },
     quickApprove(item, e) {
+      if (!this.canApproveItem(item)) {
+        uni.showToast({ title: '当前身份无权审批该申请', icon: 'none' })
+        return
+      }
       uni.showModal({
         title: '确认批准',
         content: `批准 ${item.studentName} 的请假申请？`,
@@ -487,6 +532,10 @@ export default {
       })
     },
     quickReject(item, e) {
+      if (!this.canApproveItem(item)) {
+        uni.showToast({ title: '当前身份无权审批该申请', icon: 'none' })
+        return
+      }
       uni.showModal({
         title: '确认拒绝',
         content: `拒绝 ${item.studentName} 的请假申请？`,
@@ -508,6 +557,36 @@ export default {
         }
       })
     },
+    quickForward(item, e) {
+      if (!this.canForwardItem(item)) {
+        uni.showToast({ title: '当前身份无权转办该申请', icon: 'none' })
+        return
+      }
+      uni.showModal({
+        title: '转学院书记审批',
+        content: '',
+        editable: true,
+        placeholderText: '请输入转办意见',
+        success: (res) => {
+          if (!res.confirm) return
+          const remark = (res.content || '').trim()
+          if (!remark) {
+            uni.showToast({ title: '转办必须填写意见', icon: 'none' })
+            return
+          }
+          approvalLeave({
+            id: item.id,
+            approvalStatus: 'forward',
+            approvalRemark: remark
+          }).then(() => {
+            uni.showToast({ title: '已转学院书记', icon: 'success' })
+            this.refresh()
+          }).catch((err) => {
+            uni.showToast({ title: (err && (err.msg || err.message)) || '转办失败', icon: 'none' })
+          })
+        }
+      })
+    },
     formatStatus(val) {
       const map = {
         supplement: '待补充',
@@ -521,12 +600,6 @@ export default {
     formatLeaveType(val) {
       const map = { sick: '病假', personal: '事假', public: '公假', other: '其他' }
       return map[val] || val || '未知'
-    },
-    formatCounselor(item) {
-      if (!item) return '未分配'
-      const name = item.counselorName || '未分配'
-      const phone = item.counselorPhone ? item.counselorPhone : '电话未登记'
-      return `${name}（${phone}）`
     },
     hasSecretaryStage(item) {
       if (!item) return false
@@ -586,14 +659,14 @@ export default {
     },
     // 附件显示逻辑：待审批/转上级显示请假佐证，已销假显示销假佐证
     getDisplayAttachments(item) {
+      let list = []
       if ((item.returnStatus === 'returned' || item.returnStatus === 'late_returned')
           && item.returnAttachmentList && item.returnAttachmentList.length > 0) {
-        return item.returnAttachmentList
+        list = item.returnAttachmentList
+      } else if (item.leaveAttachmentList && item.leaveAttachmentList.length > 0) {
+        list = item.leaveAttachmentList
       }
-      if (item.leaveAttachmentList && item.leaveAttachmentList.length > 0) {
-        return item.leaveAttachmentList
-      }
-      return []
+      return list.filter(a => a && (!a.mediaType || a.mediaType === 'image'))
     },
     getAttachLabel(item) {
       if ((item.returnStatus === 'returned' || item.returnStatus === 'late_returned')
@@ -602,23 +675,17 @@ export default {
       }
       return '请假佐证'
     },
-    // 获取附件图片源：优先使用base64缩略图（微信小程序无法加载HTTP图片URL）
+    // 获取附件图片源：优先使用 base64 缩略图，否则按 /profile 根路径归一
     getAttachSrc(att) {
-      if (att.thumbnailBase64 && att.thumbnailBase64.startsWith('data:')) return att.thumbnailBase64
-      const path = att.filePath || ''
-      if (!path) return ''
-      if (path.startsWith('http://') || path.startsWith('https://')) return path
-      if (path.startsWith('/profile')) return this.baseUrl + path
-      return this.baseUrl + '/profile' + path
+      if (!att) return ''
+      if (att.thumbnailBase64 && String(att.thumbnailBase64).indexOf('data:') === 0) return att.thumbnailBase64
+      return resolveImg(att.filePath)
     },
     previewAttach(item, idx) {
       const list = this.getDisplayAttachments(item)
-      // 预览也优先使用base64
-      const urls = list.map(a => {
-        if (a.thumbnailBase64 && a.thumbnailBase64.startsWith('data:')) return a.thumbnailBase64
-        return this.baseUrl + '/profile' + a.filePath
-      })
-      uni.previewImage({ current: urls[idx] || urls[0], urls })
+      const urls = list.map(a => this.getAttachSrc(a)).filter(Boolean)
+      if (urls.length === 0) return
+      uni.previewImage({ current: urls[Math.min(idx, urls.length - 1)], urls })
     }
   }
 }
@@ -808,12 +875,16 @@ export default {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 12rpx;
+  gap: 12rpx;
 }
 
 .item-left {
   display: flex;
   align-items: center;
   gap: 12rpx;
+  flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 
 .item-name {
@@ -828,6 +899,7 @@ export default {
 }
 
 .item-status {
+  flex-shrink: 0;
   font-size: 22rpx;
   padding: 4rpx 14rpx;
   border-radius: 8rpx;
@@ -851,7 +923,7 @@ export default {
 
 .flow-line {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10rpx;
   padding: 4rpx 0;
   font-size: 22rpx;
@@ -861,20 +933,35 @@ export default {
   flex-shrink: 0;
   width: 70rpx;
   color: #8a94a3;
+  line-height: 1.5;
+}
+
+.flow-name-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2rpx;
 }
 
 .flow-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
+  font-size: 23rpx;
+  line-height: 1.45;
   color: #333;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  word-break: break-all;
+}
+
+.flow-phone {
+  font-size: 20rpx;
+  line-height: 1.4;
+  color: #94a3b8;
+  word-break: break-all;
 }
 
 .flow-state {
   flex-shrink: 0;
   font-size: 21rpx;
+  line-height: 1.5;
 }
 
 .flow-state.is-ok {
@@ -895,7 +982,7 @@ export default {
 
 .item-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   margin-bottom: 6rpx;
 }
 
@@ -910,9 +997,13 @@ export default {
   font-size: 24rpx;
   color: #333;
   flex: 1;
+  min-width: 0;
+  line-height: 1.45;
+  word-break: break-all;
 }
 
 .item-days {
+  flex-shrink: 0;
   font-size: 24rpx;
   color: #e43d33;
   font-weight: bold;
@@ -1071,6 +1162,7 @@ export default {
 .counselor-stat-header {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12rpx;
   margin-bottom: 8rpx;
 }
@@ -1096,6 +1188,8 @@ export default {
   font-weight: 500;
   color: #333;
   flex: 1;
+  min-width: 0;
+  word-break: break-all;
 }
 
 .counselor-stat-badges {

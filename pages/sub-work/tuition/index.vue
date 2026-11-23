@@ -44,7 +44,7 @@
         <view class="hero-foot">
           <text>联系覆盖 {{ percent(overview.touchedCount, overview.studentCount) }}</text>
           <text>分段缴 {{ overview.segmentedCount || 0 }} 人</text>
-          <text>欠费率 {{ overview.arrearsRatio === null || overview.arrearsRatio === undefined ? '待补标准' : overview.arrearsRatio + '%' }}</text>
+          <text>欠费率 {{ overview.arrearsRate === null || overview.arrearsRate === undefined ? '待补标准' : overview.arrearsRate + '%' }}</text>
         </view>
       </view>
 

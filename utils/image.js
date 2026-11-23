@@ -1,15 +1,30 @@
 import config from '@/config'
 
 /**
- * 库里存的是相对路径（/profile/upload/...），小程序端要拼上 baseUrl 才能显示；
+ * 上传文件由后端 /profile/** 映射直接提供，不经过 /prod-api 前缀。
+ * 线上地址形如 https://host/profile/leave/2026/11/15/x.jpg。
+ */
+function serverOrigin() {
+  const protocol = config.protocol || 'https'
+  const port = config.port
+  const defaultPort = (protocol === 'https' && Number(port) === 443)
+    || (protocol === 'http' && Number(port) === 80)
+  return protocol + '://' + config.host + (port && !defaultPort ? ':' + port : '')
+}
+
+/**
+ * 库里存的是相对路径（/leave/...、/profile/upload/...），统一归一到 /profile 根路径；
  * 历史数据里混有完整 URL，遇到 http/data 前缀直接返回。
  */
 export function resolveImg(path) {
   if (!path) return ''
-  const url = String(path)
-  if (url.indexOf('http') === 0 || url.indexOf('data:') === 0) return url
-  if (url.indexOf('/profile') === 0) return config.baseUrl + url
-  return config.baseUrl + '/profile/' + url
+  const url = String(path).trim()
+  if (/^(https?:|data:|blob:|wxfile:|file:)/i.test(url)) return url
+  const rel = url
+    .replace(/^\/?prod-api(?=\/|$)/i, '')
+    .replace(/^\/?profile(?=\/|$)/i, '')
+    .replace(/^\/+/, '')
+  return serverOrigin() + '/profile/' + rel
 }
 
 /**

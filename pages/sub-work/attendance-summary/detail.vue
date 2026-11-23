@@ -89,6 +89,7 @@ export default {
         { key: 'p', label: '出勤', color: '#4caf50' },
         { key: 'l', label: '请假', color: '#ff9800' },
         { key: 't', label: '迟到', color: '#ffc107' },
+        { key: 'el', label: '早退', color: '#ffc107' },
         { key: 'a', label: '旷课', color: '#f44336' },
         { key: 'e', label: '未考勤', color: '#e0e0e0' }
       ]
@@ -101,9 +102,9 @@ export default {
       for (let i = 0; i < this.rows.length; i++) {
         for (let j = 0; j < this.rows[i].cells.length; j++) {
           const c = this.rows[i].cells[j]
-          if (c && c !== 'empty') {
+          if (c && c.cls && c.cls !== 'd-gray') {
             total++
-            if (c === 'present') present++
+            if (c.cls === 'd-green') present++
           }
         }
       }
@@ -147,10 +148,12 @@ export default {
             let cls = 'd-gray', txt = '-'
             if (val === 'present') { cls = 'd-green'; txt = '✓' }
             else if (val === 'leave') { cls = 'd-orange'; txt = '假' }
-            else if (val === 'late' || val === 'early_leave') { cls = 'd-yellow'; txt = '迟' }
-            else if (val === 'absent') { cls = 'd-red'; txt = '旷' }
+            else if (val === 'late') { cls = 'd-yellow'; txt = '迟' }
+            else if (val === 'early_leave') { cls = 'd-yellow'; txt = '早' }
+            else if (val === 'truant') { cls = 'd-red'; txt = '旷' }
+            else if (val === 'absent') { cls = 'd-red'; txt = '缺' }
             cells.push({ cls: cls, txt: txt })
-            if (val && val !== 'empty') {
+            if (cls !== 'd-gray') {
               total++
               if (val === 'present') present++
             }
