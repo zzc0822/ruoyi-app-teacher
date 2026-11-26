@@ -63,7 +63,7 @@
         <text class="status-title">可申请工作证明</text>
         <text class="status-desc">系统已核定您在 {{ currentYear }} 学年有 {{ assignmentCount }} 段班主任任职记录。</text>
         <view class="warn-box">
-          <uni-icons type="warning" size="16" color="#f3a044"></uni-icons>
+          <uni-icons type="info-filled" size="16" color="#f3a044"></uni-icons>
           <text class="warn-text">提交后将送学院审核，审核通过前暂不能出具正式证明。</text>
         </view>
         <view class="btn-group">

@@ -154,6 +154,27 @@
       </view>
     </view>
 
+    <!-- 辅导员课堂点名：按当前角色所带班级发起点名 -->
+    <view class="rollcall-module" v-if="showCounselorRollcall">
+      <view class="rollcall-module-main" @click="goSignIndex">
+        <view class="rollcall-module-icon">
+          <uni-icons type="checkbox-filled" size="25" color="#ffffff"></uni-icons>
+        </view>
+        <view class="rollcall-module-copy">
+          <view class="rollcall-module-title-row">
+            <text class="rollcall-module-title">课堂点名</text>
+            <text class="rollcall-module-tag">带班班级</text>
+          </view>
+          <text class="rollcall-module-sub">口令、定位、二维码，学生在手机端确认</text>
+        </view>
+        <uni-icons type="right" size="18" color="#94a3b8"></uni-icons>
+      </view>
+      <view class="rollcall-module-actions">
+        <view class="rollcall-action rollcall-action-primary" @click.stop="goSignCreate">发起点名</view>
+        <view class="rollcall-action" @click.stop="goSignIndex">点名记录</view>
+      </view>
+    </view>
+
     <!-- 辅导员成长：与 PC「我的工作台 > 辅导员成长」对齐，训练统一收在训练平台下 -->
     <view class="func-section growth-section" v-if="showCounselorTraining">
       <view class="section-header" @click="growthCollapsed = !growthCollapsed">
@@ -355,7 +376,7 @@ const ALL_FUNCS = [
   { key: 'leave', name: '请假管理', icon: 'paperplane-filled', color: 'red', url: '/pages/sub-work/leave/index' },
   { key: 'todo', name: '待办事项', icon: 'flag-filled', color: 'purple', url: '/pages/sub-work/todo/index' },
   { key: 'party', name: '党务管理', icon: 'star-filled', color: 'red', url: '/pages/sub-work/party/index' },
-  { key: 'vehicle', name: '车辆登记', icon: 'car', color: 'cyan', url: '/pages/sub-work/vehicle/index' },
+  { key: 'vehicle', name: '车辆登记', icon: 'map', color: 'cyan', url: '/pages/sub-work/vehicle/index' },
   { key: 'offcampus', name: '外宿管理', icon: 'home', color: 'purple', url: '/pages/sub-work/offcampus/index' },
   { key: 'dormcheck', name: '宿舍管理', icon: 'home', color: 'cyan', url: '/pages/sub-work/dormcheck/index' }
 ]
@@ -409,6 +430,7 @@ export default {
   computed: {
     // ===== 配置驱动的模块可见性（通过 PC 后台"小程序配置"页面控制） =====
     showGraduationManagement() { return this.isCounselorRole && this.graduationAvailable },
+    showCounselorRollcall() { return this.isCounselorRole },
     showTeaching() { return !!(this.miniConfig.teaching && this.miniConfig.teaching.enabled) },
     showCounselorProgress() { return this.isSecretaryRole || this.isCounselorRole },
     showCounselorTraining() { return this.isSecretaryRole || this.isCounselorRole },
@@ -853,6 +875,12 @@ export default {
     goTodo() {
       uni.navigateTo({ url: '/pages/sub-work/todo/index' })
     },
+    goSignIndex() {
+      uni.navigateTo({ url: '/pages/sub-work/sign/index' })
+    },
+    goSignCreate() {
+      uni.navigateTo({ url: '/pages/sub-work/sign/create' })
+    },
     removeCommon(idx) {
       this.commonKeys.splice(idx, 1)
       this.saveCommonKeys()
@@ -1126,6 +1154,98 @@ page {
   background: #f8fafc;
   color: #7c8799;
   font-size: 20rpx;
+}
+
+.rollcall-module {
+  margin: 24rpx;
+  overflow: hidden;
+  border: 1rpx solid #dbe5f3;
+  border-radius: 16rpx;
+  background: #ffffff;
+  box-shadow: 0 6rpx 18rpx rgba(15, 23, 42, 0.04);
+}
+
+.rollcall-module-main {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  padding: 24rpx;
+}
+
+.rollcall-module-icon {
+  flex: 0 0 80rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 18rpx;
+  background: #1d4ed8;
+}
+
+.rollcall-module-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rollcall-module-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.rollcall-module-title {
+  color: #172033;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.rollcall-module-tag {
+  flex-shrink: 0;
+  padding: 4rpx 10rpx;
+  border-radius: 6rpx;
+  background: #eef2ff;
+  color: #1d4ed8;
+  font-size: 19rpx;
+}
+
+.rollcall-module-sub {
+  margin-top: 8rpx;
+  overflow: hidden;
+  color: #64748b;
+  font-size: 22rpx;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rollcall-module-actions {
+  display: flex;
+  gap: 16rpx;
+  padding: 16rpx 24rpx 22rpx;
+  border-top: 1rpx solid #edf2f7;
+  background: #f8fafc;
+}
+
+.rollcall-action {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 72rpx;
+  border: 1rpx solid #c7d7f2;
+  border-radius: 12rpx;
+  background: #ffffff;
+  color: #1d4ed8;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.rollcall-action-primary {
+  border-color: #1d4ed8;
+  background: #1d4ed8;
+  color: #ffffff;
 }
 
 .tuition-module {

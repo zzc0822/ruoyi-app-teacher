@@ -17,7 +17,7 @@
     </view>
 
     <view v-else-if="error" class="state-block error-state" @click="loadOverview">
-      <uni-icons type="warning" size="24" color="#b45309"></uni-icons>
+      <uni-icons type="info-filled" size="24" color="#b45309"></uni-icons>
       <text>{{ error }}</text>
       <text class="retry-text">点击重试</text>
     </view>

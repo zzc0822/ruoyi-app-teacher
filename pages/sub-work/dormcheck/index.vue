@@ -56,12 +56,12 @@
         <text class="qi-desc">逐间评分</text>
       </view>
       <view class="quick-item" @click="goIssueAdd()">
-        <view class="qi-icon is-orange"><uni-icons type="warning" size="18" color="#d97706" /></view>
+        <view class="qi-icon is-orange"><uni-icons type="info-filled" size="18" color="#d97706" /></view>
         <text class="qi-name">登记异常</text>
         <text class="qi-desc">报修/安全/矛盾</text>
       </view>
       <view class="quick-item" @click="goNight">
-        <view class="qi-icon is-indigo"><uni-icons type="moon" size="18" color="#4f46e5" /></view>
+        <view class="qi-icon is-indigo"><uni-icons type="eye" size="18" color="#4f46e5" /></view>
         <text class="qi-name">夜间考勤</text>
         <text class="qi-desc">人在不在</text>
       </view>
@@ -86,13 +86,25 @@
     </view>
 
     <view class="wb-filter" v-if="tab !== 'issues'">
-      <scroll-view scroll-x class="building-scroll">
-        <view class="building-row">
-          <text class="b-chip" :class="{ active: !buildingId }" @click="pickBuilding(null)">全部楼栋</text>
-          <text class="b-chip" v-for="b in buildings" :key="b.id" :class="{ active: buildingId === Number(b.id) }"
-                @click="pickBuilding(Number(b.id))">{{ b.label }}</text>
+      <view class="filter-row">
+        <scroll-view scroll-x class="building-scroll">
+          <view class="building-row">
+            <text class="b-chip" :class="{ active: !buildingId }" @click="pickBuilding(null)">全部楼栋</text>
+            <text class="b-chip" v-for="b in buildings" :key="b.id" :class="{ active: buildingId === Number(b.id) }"
+                  @click="pickBuilding(Number(b.id))">{{ b.label }}</text>
+          </view>
+        </scroll-view>
+        <view class="view-switch">
+          <view class="view-btn" :class="{ active: viewMode === 'list' }" @click="setViewMode('list')">
+            <uni-icons type="list" size="13" :color="viewMode === 'list' ? '#2563eb' : '#64748b'" />
+            <text>列表</text>
+          </view>
+          <view class="view-btn" :class="{ active: viewMode === 'board' }" @click="setViewMode('board')">
+            <uni-icons type="home-filled" size="13" :color="viewMode === 'board' ? '#2563eb' : '#64748b'" />
+            <text>看板</text>
+          </view>
         </view>
-      </scroll-view>
+      </view>
       <scroll-view scroll-x class="state-scroll" v-if="tab === 'patrol'">
         <view class="state-row">
           <text class="s-chip" v-for="s in stateOptions" :key="s.value" :class="{ active: roomState === s.value }"
@@ -108,7 +120,38 @@
 
     <scroll-view scroll-y class="wb-list" @scrolltolower="noop">
       <block v-if="tab !== 'issues'">
-        <view class="room-card" v-for="room in filteredRooms" :key="room.roomId" @click="goRoom(room)">
+        <view v-if="viewMode === 'board'" class="board-view">
+          <view class="board-section" v-for="group in boardGroups" :key="group.key">
+            <view class="board-head">
+              <view class="board-head-main">
+                <text class="board-title">{{ group.buildingName }}</text>
+                <text class="board-floor">{{ group.floorText }}</text>
+              </view>
+              <text class="board-count">{{ group.rooms.length }} 间 · 已查 {{ group.checkedCount }}</text>
+            </view>
+            <view class="board-grid">
+              <view class="room-tile" v-for="room in group.rooms" :key="room.roomId"
+                    hover-class="room-tile--pressed" @click="goRoom(room)">
+                <view class="tile-top">
+                  <text class="tile-room">{{ room.roomNo }}</text>
+                  <text class="tile-score" :class="scoreClass(room.lastScore)" v-if="room.lastScore != null">{{ room.lastScore }}</text>
+                  <text class="tile-score is-empty" v-else>--</text>
+                </view>
+                <view class="tile-occupancy">
+                  <view class="occ-bar">
+                    <view class="occ-fill" :style="{ width: occupancyPct(room) }"></view>
+                  </view>
+                  <text class="occ-text">{{ room.occupantCount || 0 }}/{{ room.bedCount || 0 }}</text>
+                </view>
+                <view class="tile-foot">
+                  <text class="tile-state" :class="'is-' + todayState(room).key">{{ todayState(room).text }}</text>
+                  <text class="tile-issue" v-if="room.openIssueCount > 0">异常 {{ room.openIssueCount }}</text>
+                </view>
+              </view>
+            </view>
+          </view>
+        </view>
+        <view v-else class="room-card" v-for="room in filteredRooms" :key="room.roomId" @click="goRoom(room)">
           <view class="rc-top">
             <view class="rc-room">
               <text class="rc-no">{{ room.roomNo }}</text>
@@ -205,6 +248,7 @@ export default {
       buildingId: null,
       roomState: '',
       keyword: '',
+      viewMode: 'board',
       stateOptions: [
         { value: '', label: '全部' },
         { value: 'untouched', label: '未检查' },
@@ -267,7 +311,36 @@ export default {
         if (this.roomState === 'issue') return Number(room.openIssueCount || 0) > 0
         return true
       })
+    },
+    boardGroups() {
+      const groups = []
+      const byKey = {}
+      this.filteredRooms.forEach(room => {
+        const floorNo = room.floorNo == null ? null : Number(room.floorNo)
+        const key = String(room.buildingId || room.buildingName || 'unknown') + '|' +
+          (floorNo == null ? 'none' : String(floorNo))
+        let group = byKey[key]
+        if (!group) {
+          group = {
+            key,
+            buildingName: room.buildingName || '未命名楼栋',
+            floorNo,
+            floorText: floorNo == null ? '楼层未设置' : floorNo + ' 层',
+            rooms: [],
+            checkedCount: 0
+          }
+          byKey[key] = group
+          groups.push(group)
+        }
+        group.rooms.push(room)
+        if (room.todayRecordId) group.checkedCount++
+      })
+      return groups
     }
+  },
+  onLoad() {
+    const saved = uni.getStorageSync('dorm_workbench_view_mode')
+    if (saved === 'list' || saved === 'board') this.viewMode = saved
   },
   onShow() {
     this.loadAll()
@@ -319,6 +392,11 @@ export default {
       this.buildingId = id
       this.loadRooms()
     },
+    setViewMode(mode) {
+      if (mode !== 'list' && mode !== 'board') return
+      this.viewMode = mode
+      uni.setStorageSync('dorm_workbench_view_mode', mode)
+    },
     switchTab(tab) {
       this.tab = tab
       if (tab === 'issues') {
@@ -351,6 +429,12 @@ export default {
       if (n >= 85) return 'is-good'
       if (n >= 60) return 'is-pass'
       return 'is-fail'
+    },
+    occupancyPct(room) {
+      const total = Number(room.bedCount) || 0
+      if (!total) return '0%'
+      const occupied = Math.max(0, Math.min(Number(room.occupantCount) || 0, total))
+      return Math.round(occupied / total * 100) + '%'
     },
     severityLabel(value) {
       return { low: '一般', medium: '关注', high: '紧急' }[value] || '一般'
@@ -557,7 +641,9 @@ export default {
   border-left: 1rpx solid #e2e8f0;
   border-right: 1rpx solid #e2e8f0;
 }
-.building-scroll, .state-scroll { white-space: nowrap; }
+.filter-row { display: flex; align-items: center; gap: 12rpx; }
+.building-scroll { flex: 1; width: 0; white-space: nowrap; }
+.state-scroll { white-space: nowrap; }
 .building-row, .state-row { display: flex; gap: 10rpx; }
 .b-chip, .s-chip {
   flex-shrink: 0;
@@ -568,6 +654,28 @@ export default {
   font-size: 21rpx;
 }
 .b-chip.active, .s-chip.active { background: #2563eb; color: #fff; }
+.view-switch {
+  flex: none;
+  display: flex;
+  padding: 3rpx;
+  border-radius: 10rpx;
+  background: #f1f5f9;
+}
+.view-btn {
+  display: flex;
+  align-items: center;
+  gap: 3rpx;
+  padding: 6rpx 9rpx;
+  border-radius: 8rpx;
+  color: #64748b;
+  font-size: 19rpx;
+  line-height: 26rpx;
+}
+.view-btn.active {
+  background: #fff;
+  color: #2563eb;
+  box-shadow: 0 2rpx 6rpx rgba(15, 23, 42, 0.08);
+}
 .state-scroll { margin-top: 10rpx; }
 .wb-search {
   display: flex;
@@ -587,6 +695,139 @@ export default {
   background: #fff;
   border-left: 1rpx solid #e2e8f0;
   border-right: 1rpx solid #e2e8f0;
+}
+.board-view { padding-top: 4rpx; }
+.board-section { margin-bottom: 20rpx; }
+.board-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding: 2rpx 2rpx 10rpx;
+}
+.board-head-main {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+.board-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #1e293b;
+  line-height: 34rpx;
+}
+.board-floor {
+  flex: none;
+  margin-left: 8rpx;
+  font-size: 19rpx;
+  color: #64748b;
+}
+.board-count {
+  flex: none;
+  font-size: 19rpx;
+  color: #94a3b8;
+}
+.board-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.room-tile {
+  box-sizing: border-box;
+  width: 48.8%;
+  min-height: 176rpx;
+  margin-bottom: 12rpx;
+  padding: 16rpx;
+  display: flex;
+  flex-direction: column;
+  border: 1rpx solid #e2e8f0;
+  border-radius: 12rpx;
+  background: #fff;
+}
+.room-tile--pressed { background: #f8fafc; }
+.tile-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8rpx;
+}
+.tile-room {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 29rpx;
+  font-weight: 700;
+  color: #1e293b;
+  line-height: 36rpx;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tile-score {
+  flex: none;
+  font-size: 25rpx;
+  font-weight: 700;
+  line-height: 32rpx;
+}
+.tile-score.is-excellent { color: #059669; }
+.tile-score.is-good { color: #2563eb; }
+.tile-score.is-pass { color: #d97706; }
+.tile-score.is-fail { color: #dc2626; }
+.tile-score.is-empty { color: #cbd5e1; font-weight: 500; }
+.tile-occupancy {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  margin-top: 16rpx;
+}
+.occ-bar {
+  flex: 1;
+  min-width: 0;
+  height: 6rpx;
+  overflow: hidden;
+  border-radius: 3rpx;
+  background: #e2e8f0;
+}
+.occ-fill {
+  height: 100%;
+  border-radius: 3rpx;
+  background: #60a5fa;
+}
+.occ-text {
+  flex: none;
+  font-size: 19rpx;
+  color: #64748b;
+  line-height: 26rpx;
+}
+.tile-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6rpx;
+  margin-top: auto;
+  padding-top: 12rpx;
+}
+.tile-state {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 3rpx 8rpx;
+  border-radius: 8rpx;
+  font-size: 18rpx;
+  line-height: 24rpx;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tile-state.is-done { background: #ecfdf5; color: #059669; }
+.tile-state.is-problem { background: #fff7ed; color: #d97706; }
+.tile-state.is-todo { background: #f8fafc; color: #94a3b8; }
+.tile-issue {
+  flex: none;
+  padding: 3rpx 8rpx;
+  border-radius: 8rpx;
+  background: #fef2f2;
+  color: #dc2626;
+  font-size: 18rpx;
+  line-height: 24rpx;
 }
 .room-card, .issue-card {
   margin-bottom: 12rpx;

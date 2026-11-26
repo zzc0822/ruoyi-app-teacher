@@ -12,6 +12,10 @@ export function addSignSession(data) {
   return request({ url: '/stumanage/sign/session', method: 'post', data })
 }
 
+export function listMySignClasses() {
+  return request({ url: '/stumanage/sign/classes', method: 'get' })
+}
+
 export function updateSignSession(data) {
   return request({ url: '/stumanage/sign/session', method: 'put', data })
 }

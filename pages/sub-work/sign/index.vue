@@ -81,18 +81,18 @@
     </view>
     <view class="empty-state" v-else>
       <uni-icons type="info" size="48" color="#ccc"></uni-icons>
-      <text class="empty-text">{{ tab === 'active' ? '暂无进行中的签到' : '暂无已结束的签到' }}</text>
+      <text class="empty-text">{{ tab === 'active' ? '暂无进行中的点名' : '暂无已结束的点名' }}</text>
       <view class="empty-btn" @click="goCreate">
-        <text>发起签到</text>
+        <text>发起点名</text>
       </view>
     </view>
 
     <!-- 签到码弹窗 -->
     <view class="code-modal-mask" v-if="codeModalVisible" @click="codeModalVisible = false">
       <view class="code-modal" @click.stop>
-        <text class="code-modal-title">签到码</text>
+        <text class="code-modal-title">点名口令</text>
         <text class="code-modal-code">{{ currentCode }}</text>
-        <text class="code-modal-hint">请将此签到码告知学生</text>
+        <text class="code-modal-hint">请将此口令告知学生</text>
         <view class="code-modal-close" @click="codeModalVisible = false">
           <text>关闭</text>
         </view>
@@ -121,7 +121,7 @@ export default {
       tab: 'active',
       list: [],
       activeCount: 0,
-      typeMap: { code: '签到码', qr: '二维码', location: '位置' },
+      typeMap: { code: '口令点名', qr: '二维码点名', location: '定位点名' },
       statusMap: { '0': '进行中', '1': '已结束', '2': '已取消' },
       convertMap: { '0': '待确认', '1': '已转换', '2': '已拒绝' },
       codeModalVisible: false,
@@ -169,7 +169,7 @@ export default {
     },
     goCreate() {
       uni.showActionSheet({
-        itemList: ['课堂学生签到', '晚寝学生确认'],
+        itemList: ['课堂点名', '晚寝学生确认'],
         success: res => {
           uni.navigateTo({
             url: res.tapIndex === 1 ? '/pages/sub-work/sign/dorm-create' : '/pages/sub-work/sign/create'
@@ -191,11 +191,11 @@ export default {
     handleFinish(item) {
       uni.showModal({
         title: '提示',
-        content: '确认结束该签到任务？结束后学生将无法继续签到。',
+        content: '确认结束该点名任务？结束后学生将无法继续确认。',
         success: (res) => {
           if (res.confirm) {
             finishSignSession(item.sessionId).then(() => {
-              uni.showToast({ title: '签到已结束', icon: 'success' })
+              uni.showToast({ title: '点名已结束', icon: 'success' })
               this.getList()
             })
           }
@@ -208,7 +208,7 @@ export default {
         title: isDorm ? '确认归档' : '确认转化',
         content: isDorm
           ? '将学生确认结果归档为晚寝点名单？未确认且未请假的学生记为未归。'
-          : '将签到结果转化为查课记录？未签到学生将记为旷课。',
+          : '将点名结果转化为查课记录？未确认学生将记为旷课。',
         success: (res) => {
           if (res.confirm) {
             confirmSignSession(item.sessionId).then(() => {

@@ -2,18 +2,18 @@
   <view class="page-container">
     <view class="form-card">
       <view class="form-section">
-        <view class="section-title">基本信息</view>
+        <view class="section-title">点名信息</view>
         <view class="form-item">
-          <text class="form-label">签到场景</text>
-          <view class="fixed-scene">课堂签到 · 学生在手机端确认</view>
+          <text class="form-label">点名场景</text>
+          <view class="fixed-scene">课堂点名 · 学生在手机端确认</view>
         </view>
         <view class="form-item">
-          <text class="form-label">签到名称</text>
-          <input class="form-input" v-model="form.sessionName" placeholder="如：第5周周一第1-2节" />
+          <text class="form-label">点名名称</text>
+          <input class="form-input" v-model="form.sessionName" placeholder="如：周一第1节课堂点名" />
         </view>
         <view class="form-item" v-if="form.scene === 'class'">
           <text class="form-label">选择班级</text>
-          <picker :range="classList" range-key="bjjc" @change="onClassPick">
+          <picker :range="classList" range-key="displayName" @change="onClassPick">
             <view class="form-picker">
               <text :class="form.bjdm ? 'picker-value' : 'picker-placeholder'">
                 {{ selectedClassName || '请选择班级' }}
@@ -37,7 +37,7 @@
         <view class="form-row" v-if="form.scene === 'class'">
           <view class="form-item half">
             <text class="form-label">上课地点</text>
-            <input class="form-input" v-model="form.classRoom" placeholder="如：教1-301" />
+            <input class="form-input" v-model="form.classRoom" placeholder="如：明辨楼503" />
           </view>
           <view class="form-item half">
             <text class="form-label">授课教师</text>
@@ -47,11 +47,11 @@
       </view>
 
       <view class="form-section">
-        <view class="section-title">签到方式</view>
+        <view class="section-title">点名方式</view>
         <view class="sign-type-grid">
           <view class="sign-type-item" :class="{active: form.signType === 'code'}" @click="form.signType = 'code'">
             <uni-icons type="compose" size="28" :color="form.signType === 'code' ? '#409EFF' : '#999'"></uni-icons>
-            <text class="st-label">签到码</text>
+            <text class="st-label">口令</text>
           </view>
           <view class="sign-type-item" :class="{active: form.signType === 'qr'}" @click="form.signType = 'qr'">
             <uni-icons type="scan" size="28" :color="form.signType === 'qr' ? '#409EFF' : '#999'"></uni-icons>
@@ -59,12 +59,12 @@
           </view>
           <view class="sign-type-item" :class="{active: form.signType === 'location'}" @click="form.signType = 'location'">
             <uni-icons type="location" size="28" :color="form.signType === 'location' ? '#409EFF' : '#999'"></uni-icons>
-            <text class="st-label">位置签到</text>
+            <text class="st-label">定位点名</text>
           </view>
         </view>
 
         <view class="form-item" v-if="form.signType === 'code'">
-          <text class="form-label">签到码</text>
+          <text class="form-label">点名口令</text>
           <view class="code-row">
             <input class="form-input code-input" v-model="form.signCode" placeholder="4位数字" maxlength="4" />
             <view class="code-refresh" @click="refreshCode">
@@ -74,18 +74,12 @@
         </view>
 
         <view class="form-item" v-if="form.signType === 'location'">
-          <text class="form-label">围栏半径</text>
-          <view class="radius-row">
-            <view class="radius-btn" v-for="r in [50, 100, 200, 500]" :key="r" :class="{active: form.radius === r}" @click="form.radius = r">
-              {{ r }}m
+          <view class="location-hint">
+            <uni-icons type="location" size="18" color="#409EFF"></uni-icons>
+            <view class="location-hint-text">
+              <text class="lh-main">{{ locationHint }}</text>
+              <text class="lh-sub">学生需在教室所在楼范围内才能点名</text>
             </view>
-          </view>
-        </view>
-
-        <view class="form-item" v-if="form.signType === 'location'">
-          <view class="location-btn" @click="getLocation">
-            <uni-icons type="location" size="16" color="#409EFF"></uni-icons>
-            <text>{{ locationText }}</text>
           </view>
         </view>
 
@@ -102,15 +96,14 @@
 
     <view class="bottom-bar">
       <view class="submit-btn" :class="{disabled: submitting}" @click="submit">
-        <text>{{ submitting ? '创建中...' : '开始签到' }}</text>
+        <text>{{ submitting ? '创建中...' : '开始点名' }}</text>
       </view>
     </view>
   </view>
 </template>
 
 <script>
-import { addSignSession } from '@/api/work/sign'
-import { getTeacherClasses } from '@/api/work/rollcall'
+import { addSignSession, listMySignClasses } from '@/api/work/sign'
 
 export default {
   data() {
@@ -126,9 +119,6 @@ export default {
         classTeacher: '',
         signType: 'code',
         signCode: '',
-        radius: 100,
-        latitude: null,
-        longitude: null,
         duration: 15,
       },
       classList: [],
@@ -138,13 +128,12 @@ export default {
   computed: {
     selectedClassName() {
       const cls = this.classList.find(c => c.bjdm === this.form.bjdm)
-      return cls ? (cls.bjjc || cls.className) : ''
+      return cls ? cls.displayName : (this.form.className || '')
     },
-    locationText() {
-      if (this.form.latitude && this.form.longitude) {
-        return '已定位 (' + Number(this.form.latitude).toFixed(4) + ', ' + Number(this.form.longitude).toFixed(4) + ')'
-      }
-      return '点击获取当前位置'
+    locationHint() {
+      if (this.form.classRoom) return '按 ' + this.form.classRoom + ' 所在楼定位'
+      if (this.form.lessonNo) return '按第' + this.form.lessonNo + '节课表教室所在楼定位'
+      return '填写上课地点或选择课节后按所在楼定位'
     }
   },
   onLoad(options) {
@@ -162,10 +151,25 @@ export default {
   },
   methods: {
     async loadClasses() {
+      let rows = []
       try {
-        const res = await getTeacherClasses()
-        this.classList = res.data || []
+        const res = await listMySignClasses()
+        rows = res.data || []
       } catch (e) {}
+      const seen = {}
+      this.classList = rows
+        .filter(cls => cls && cls.bjdm)
+        .map(cls => {
+          const className = cls.className || cls.bjjc || ''
+          return Object.assign({}, cls, {
+            displayName: cls.courseName ? className + ' · ' + cls.courseName : className
+          })
+        })
+        .filter(cls => {
+          if (seen[cls.bjdm + '_' + (cls.courseName || '')]) return false
+          seen[cls.bjdm + '_' + (cls.courseName || '')] = true
+          return true
+        })
     },
     onClassPick(e) {
       const idx = e.detail.value
@@ -173,6 +177,9 @@ export default {
       if (cls) {
         this.form.bjdm = cls.bjdm
         this.form.className = cls.className || cls.bjjc
+        if (!this.form.courseName && cls.courseName) {
+          this.form.courseName = cls.courseName
+        }
         this.form.sessionName = this.buildSessionName()
       }
     },
@@ -180,31 +187,23 @@ export default {
       const parts = []
       if (this.form.className) parts.push(this.form.className)
       if (this.form.lessonNo) parts.push('第' + this.form.lessonNo + '节')
-      return parts.length > 0 ? parts.join('') + '签到' : ''
+      return parts.length > 0 ? parts.join('') + '点名' : ''
     },
     refreshCode() {
       this.form.signCode = String(Math.floor(1000 + Math.random() * 9000))
     },
-    getLocation() {
-      uni.getLocation({
-        type: 'gcj02',
-        success: (res) => {
-          this.form.latitude = res.latitude
-          this.form.longitude = res.longitude
-        },
-        fail: () => {
-          uni.showToast({ title: '获取位置失败', icon: 'none' })
-        }
-      })
-    },
     async submit() {
       if (this.submitting) return
       if (!this.form.sessionName) {
-        uni.showToast({ title: '请输入签到名称', icon: 'none' })
+        uni.showToast({ title: '请输入点名名称', icon: 'none' })
         return
       }
       if (this.form.scene === 'class' && !this.form.bjdm) {
         uni.showToast({ title: '请选择班级', icon: 'none' })
+        return
+      }
+      if (this.form.signType === 'location' && !this.form.classRoom && !this.form.lessonNo) {
+        uni.showToast({ title: '请填写上课地点或选择课节', icon: 'none' })
         return
       }
 
@@ -222,9 +221,6 @@ export default {
         classTeacher: this.form.classTeacher,
         signType: this.form.signType,
         signCode: this.form.signType === 'code' ? this.form.signCode : null,
-        radius: this.form.signType === 'location' ? this.form.radius : null,
-        latitude: this.form.signType === 'location' ? this.form.latitude : null,
-        longitude: this.form.signType === 'location' ? this.form.longitude : null,
         duration: this.form.duration,
         startTime: this.formatDateTime(now),
         endTime: this.formatDateTime(endTime),
@@ -232,7 +228,7 @@ export default {
 
       try {
         await addSignSession(data)
-        uni.showToast({ title: '签到已发起', icon: 'success' })
+        uni.showToast({ title: '点名已发起', icon: 'success' })
         setTimeout(() => { uni.navigateBack() }, 1000)
       } catch (e) {
         uni.showToast({ title: '创建失败', icon: 'none' })
@@ -289,8 +285,10 @@ export default {
 .radius-btn, .duration-btn { padding: 8px 16px; border-radius: 20px; font-size: 13px; background: #f5f5f5; color: #666; }
 .radius-btn.active, .duration-btn.active { background: #409EFF; color: #fff; }
 
-.location-btn { display: flex; align-items: center; gap: 6px; padding: 10px; background: #ecf5ff; border-radius: 8px; }
-.location-btn text { font-size: 13px; color: #409EFF; }
+.location-hint { display: flex; align-items: flex-start; gap: 8px; padding: 12px; background: #ecf5ff; border-radius: 8px; }
+.location-hint-text { display: flex; flex-direction: column; gap: 2px; }
+.lh-main { font-size: 13px; color: #303133; }
+.lh-sub { font-size: 12px; color: #909399; }
 
 .bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; padding: 12px 16px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -2px 8px rgba(0,0,0,0.06); }
 .submit-btn { background: #409EFF; color: #fff; text-align: center; padding: 14px; border-radius: 12px; font-size: 16px; font-weight: 600; }

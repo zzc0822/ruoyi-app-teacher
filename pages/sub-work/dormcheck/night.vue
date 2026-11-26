@@ -81,7 +81,7 @@
     </view>
 
     <!-- 点哪几间 -->
-    <view class="form-card">
+    <view class="form-card" v-if="!fixedRoom">
       <view class="card-title">选择宿舍</view>
       <view class="level-label">楼栋</view>
       <scroll-view scroll-x class="chip-scroll">
@@ -114,6 +114,14 @@
       <view class="empty-tip" v-if="checkedRoomIds.length === 0">
         <text>还没有选择房间{{ buildingId ? '，点上面的房间即可' : '，先选楼栋再选楼层' }}</text>
       </view>
+    </view>
+    <view class="form-card fixed-room-card" v-else>
+      <view class="card-title">本次点名宿舍</view>
+      <view class="fixed-room-row">
+        <text class="fixed-room-no">{{ fixedRoom.roomNo || '宿舍' }}</text>
+        <text class="fixed-room-loc">{{ fixedRoom.buildingName || '' }}</text>
+      </view>
+      <text class="fixed-room-tip">从房间详情进入，已自动勾选本房间；逐床点完后提交即可，未归学生可补归</text>
     </view>
 
     <!-- 逐床点名 -->
@@ -229,6 +237,7 @@ export default {
   data() {
     return {
       editId: null,
+      fixedRoom: null,
       form: {
         checkDate: today(),
         checkTime: nowTime(),
@@ -325,6 +334,15 @@ export default {
     this.loadBuildings()
     this.loadHouseworkItems()
     this.loadWatermarkConfig()
+    if (options && options.roomId) {
+      this.fixedRoom = {
+        roomId: Number(options.roomId),
+        roomNo: options.roomNo ? decodeURIComponent(options.roomNo) : '',
+        buildingName: options.buildingName ? decodeURIComponent(options.buildingName) : ''
+      }
+      this.checkedRoomIds = [String(options.roomId)]
+      this.applyChecked(this.checkedRoomIds.slice())
+    }
     if (options && options.id) {
       this.editId = options.id
       this.loadForEdit(options.id)
@@ -1013,6 +1031,10 @@ export default {
   font-weight: 600;
   color: #333;
 }
+.fixed-room-row { display: flex; align-items: baseline; gap: 14rpx; margin-top: 12rpx; }
+.fixed-room-no { font-size: 34rpx; font-weight: 700; color: #1e293b; }
+.fixed-room-loc { font-size: 22rpx; color: #64748b; }
+.fixed-room-tip { display: block; margin-top: 8rpx; font-size: 20rpx; line-height: 30rpx; color: #94a3b8; }
 .card-title-row {
   display: flex;
   align-items: center;
