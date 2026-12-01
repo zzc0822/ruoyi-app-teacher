@@ -81,6 +81,26 @@ export function listDormRooms(buildingId, floorId) {
 
 /* ==================== 晚寝点名 ==================== */
 
+/* ==================== 学期检查评比 ==================== */
+
+// 学期检查评比概况：视野内宿舍排名、低分预警、辅导员/班级汇总
+export function getDormEvalOverview(query) {
+  return request({
+    url: '/api/teacher/dorm/eval/overview',
+    method: 'get',
+    params: query
+  })
+}
+
+// 单间宿舍评比明细：学期综合分、均分与逐次检查记录
+export function getDormEvalRoom(roomId, query) {
+  return request({
+    url: '/api/teacher/dorm/eval/room/' + roomId,
+    method: 'get',
+    params: query
+  })
+}
+
 // 我的点名单：query 支持 status、buildingName、beginDate/endDate
 export function listNightCheck(query) {
   return request({

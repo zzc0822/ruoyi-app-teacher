@@ -119,6 +119,21 @@
   }, {
     "root": "pages/sub-work",
     "pages": [{
+      "path": "venue/index",
+      "style": {
+        "navigationBarTitleText": "资源预约"
+      }
+    }, {
+      "path": "venue/booking",
+      "style": {
+        "navigationBarTitleText": "提交预约"
+      }
+    }, {
+      "path": "venue/detail",
+      "style": {
+        "navigationBarTitleText": "预约详情"
+      }
+    }, {
       "path": "stuinfo/index",
       "style": {
         "navigationBarTitleText": "我的学生"
@@ -303,6 +318,12 @@
       "path": "dormcheck/index",
       "style": {
         "navigationBarTitleText": "宿舍工作台",
+        "enablePullDownRefresh": true
+      }
+    }, {
+      "path": "dormcheck/evaluation",
+      "style": {
+        "navigationBarTitleText": "宿舍检查评比",
         "enablePullDownRefresh": true
       }
     }, {

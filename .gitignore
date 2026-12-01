@@ -14,3 +14,7 @@
 package-lock.json
 yarn.lock
 
+# 本地构建与上传校验产物
+/output/
+/upload-info-*.json
+

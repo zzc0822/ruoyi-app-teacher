@@ -154,6 +154,31 @@
       </view>
     </view>
 
+    <!-- 资源预约：运动场、会议室与一站式空间统一入口 -->
+    <view class="venue-module" v-if="showVenue" @click="goVenue">
+      <view class="venue-module-main">
+        <view class="venue-module-icon">
+          <uni-icons type="calendar-filled" size="25" color="#ffffff"></uni-icons>
+        </view>
+        <view class="venue-module-copy">
+          <view class="venue-module-title-row">
+            <text class="venue-module-title">资源预约</text>
+            <text class="venue-module-tag">统一入口</text>
+          </view>
+          <text class="venue-module-sub">运动场 · 会议室 · 一站式空间</text>
+        </view>
+        <view class="venue-module-count" v-if="venueTaskCount > 0">
+          <text class="venue-module-count-num">{{ venueTaskCount > 99 ? '99+' : venueTaskCount }}</text>
+          <text class="venue-module-count-label">待审批</text>
+        </view>
+        <uni-icons type="right" size="18" color="#94a3b8"></uni-icons>
+      </view>
+      <view class="venue-module-meta">
+        <text>按场地规则自动匹配审批级别</text>
+        <text>{{ canBookVenue ? '查看可用时段' : '进入审批' }}</text>
+      </view>
+    </view>
+
     <!-- 辅导员课堂点名：按当前角色所带班级发起点名 -->
     <view class="rollcall-module" v-if="showCounselorRollcall">
       <view class="rollcall-module-main" @click="goSignIndex">
@@ -366,6 +391,7 @@ import { getMyClasses } from '@/api/affair/headteacher'
 import { getGraduationSummary } from '@/api/graduation'
 import { getDefaultGraduationYear } from '@/utils/graduation'
 import { flushOfflineQueue, getOfflineSummary } from '@/utils/offlineQueue'
+import { countBookingTasks } from '@/api/stumanage/venue'
 
 // 全量功能定义
 const ALL_FUNCS = [
@@ -424,7 +450,8 @@ export default {
       defaultGraduateYear: getDefaultGraduationYear(),
       quoteLayoutStyle: 'top: 47px; left: 26px; width: 264px; height: 98px;',
       offlineSummary: { total: 0, pending: 0, failed: 0, items: [] },
-      syncOfflineLoading: false
+      syncOfflineLoading: false,
+      venueTaskCount: 0
     }
   },
   computed: {
@@ -511,6 +538,29 @@ export default {
     showStudent() { return this.miniConfig.student && this.miniConfig.student.enabled },
     showParty() { return !!(this.miniConfig.party && this.miniConfig.party.enabled) },
     showHeadteacher() { return !!(this.miniConfig.headteacher && this.miniConfig.headteacher.enabled) },
+    permissions() {
+      const store = this.$store
+      if (store && store.state && store.state.user && Array.isArray(store.state.user.permissions)) {
+        return store.state.user.permissions
+      }
+      try {
+        return uni.getStorageSync('user_permissions') || []
+      } catch (e) {
+        return []
+      }
+    },
+    canBookVenue() {
+      return this.permissions.includes('stumanage:venue:book')
+    },
+    canApproveVenue() {
+      return this.permissions.includes('stumanage:venue:approve')
+    },
+    showVenue() {
+      const module = this.miniConfig.venue
+      if (!module || !module.enabled) return false
+      const funcs = module.funcs || {}
+      return (!!funcs.book && this.canBookVenue) || (!!funcs.approve && this.canApproveVenue)
+    },
     // 教学管理功能列表
     teachingFuncs() {
       const all = [
@@ -556,6 +606,7 @@ export default {
 
     // 检查角色并加载班主任数据
     await this.checkRole()
+    this.loadVenueTaskCount()
     if (this.isCounselorRole) {
       await this.loadGraduationAvailability()
     }
@@ -663,10 +714,23 @@ export default {
     },
     // 加载小程序工作台配置
     loadMiniConfig() {
-      getMyMiniConfig().then(res => {
+      return getMyMiniConfig().then(res => {
         this.miniConfig = res.data || {}
       }).catch(() => {
         this.miniConfig = {}
+      }).then(() => {
+        this.loadVenueTaskCount()
+      })
+    },
+    loadVenueTaskCount() {
+      if (!this.showVenue || !this.canApproveVenue) {
+        this.venueTaskCount = 0
+        return
+      }
+      countBookingTasks().then(res => {
+        this.venueTaskCount = Number(res.data || 0)
+      }).catch(() => {
+        this.venueTaskCount = 0
       })
     },
     // 加载教师姓名
@@ -880,6 +944,9 @@ export default {
     },
     goSignCreate() {
       uni.navigateTo({ url: '/pages/sub-work/sign/create' })
+    },
+    goVenue() {
+      uni.navigateTo({ url: '/pages/sub-work/venue/index' })
     },
     removeCommon(idx) {
       this.commonKeys.splice(idx, 1)
@@ -1145,6 +1212,102 @@ page {
 }
 
 .graduation-module-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 14rpx 24rpx;
+  border-top: 1rpx solid #edf2f7;
+  background: #f8fafc;
+  color: #7c8799;
+  font-size: 20rpx;
+}
+
+.venue-module {
+  margin: 24rpx;
+  overflow: hidden;
+  border: 1rpx solid #dbe4ea;
+  border-radius: 16rpx;
+  background: #ffffff;
+  box-shadow: 0 6rpx 18rpx rgba(15, 23, 42, 0.04);
+}
+
+.venue-module-main {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  padding: 24rpx;
+}
+
+.venue-module-icon {
+  flex: 0 0 80rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 18rpx;
+  background: #1d4ed8;
+}
+
+.venue-module-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.venue-module-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.venue-module-title {
+  color: #172033;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.venue-module-tag {
+  flex-shrink: 0;
+  padding: 4rpx 10rpx;
+  border-radius: 6rpx;
+  background: #eef2ff;
+  color: #1d4ed8;
+  font-size: 19rpx;
+}
+
+.venue-module-sub {
+  margin-top: 8rpx;
+  overflow: hidden;
+  color: #64748b;
+  font-size: 22rpx;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.venue-module-count {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 64rpx;
+}
+
+.venue-module-count-num {
+  color: #b45309;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.venue-module-count-label {
+  margin-top: 2rpx;
+  color: #b45309;
+  font-size: 18rpx;
+}
+
+.venue-module-meta {
   display: flex;
   align-items: center;
   justify-content: space-between;

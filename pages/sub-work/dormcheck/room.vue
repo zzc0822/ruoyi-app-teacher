@@ -6,8 +6,9 @@
         <text class="rh-loc">{{ buildingName }}{{ floorNo ? ' · ' + floorNo + 'F' : '' }}</text>
       </view>
       <view class="rh-score" v-if="lastRecord">
-        <text class="rh-score-num" :class="scoreClass(lastRecord.finalScore)">{{ lastRecord.finalScore }}</text>
-        <text class="rh-score-label">最近得分</text>
+        <text v-if="lastRecord.checkResult === 'normal'" class="rh-score-num" :class="scoreClass(lastRecord.finalScore)">{{ lastRecord.finalScore }}</text>
+        <text v-else class="rh-score-none">{{ lastRecord.checkResult === 'refused' ? '拒检' : '无人' }}</text>
+        <text class="rh-score-label">{{ lastRecord.checkResult === 'normal' ? '最近得分' : '本次不计分' }}</text>
       </view>
       <view class="rh-score" v-else>
         <text class="rh-score-none">未检查</text>
@@ -93,7 +94,8 @@
       <view class="record-list" v-if="records.length">
         <view class="record-item" v-for="r in records" :key="r.recordId" @click="openRecord(r)">
           <view class="ri-score">
-            <text :class="scoreClass(r.finalScore)">{{ r.finalScore }}</text>
+            <text v-if="r.checkResult === 'normal'" :class="scoreClass(r.finalScore)">{{ r.finalScore }}</text>
+            <text v-else class="ri-score-none">—</text>
             <text class="ri-level">{{ levelLabel(r.level) }}</text>
           </view>
           <view class="ri-main">
@@ -126,10 +128,13 @@
           <text class="rp-close" @click="recordOpen = false">关闭</text>
         </view>
         <view class="rp-score-row">
-          <text class="rp-score" :class="scoreClass(selectedRecord.finalScore)">{{ selectedRecord.finalScore }}</text>
+          <text v-if="selectedRecord.checkResult === 'normal'" class="rp-score" :class="scoreClass(selectedRecord.finalScore)">{{ selectedRecord.finalScore }}</text>
+          <text v-else class="rp-score is-muted">—</text>
           <text class="rp-level">{{ levelLabel(selectedRecord.level) }}</text>
-          <text class="rp-base">基础 100 · 扣 {{ selectedRecord.deductScore || 0 }}</text>
+          <text class="rp-base" v-if="selectedRecord.checkResult === 'normal'">基础 100 · 扣 {{ selectedRecord.deductScore || 0 }}</text>
+          <text class="rp-base" v-else>本次不计分</text>
         </view>
+        <text class="rp-remark" v-if="cleanRemark(selectedRecord.remark)">{{ cleanRemark(selectedRecord.remark) }}</text>
         <scroll-view scroll-y class="rp-body">
           <view class="rp-item" v-for="d in (selectedRecord.deductionList || [])" :key="d.deductionId">
             <view class="rp-item-top">
@@ -420,7 +425,10 @@ export default {
       return 'is-fail'
     },
     levelLabel(value) {
-      return { excellent: '优秀', good: '良好', pass: '合格', fail: '不合格' }[value] || value || '—'
+      return { excellent: '优秀', good: '良好', pass: '合格', fail: '不合格', empty: '无人', refused: '拒检' }[value] || value || '—'
+    },
+    cleanRemark(v) {
+      return String(v || '').replace(/^\[导入\]\s*/, '').trim()
     },
     taskTypeText(value) {
       return { periodic: '定期检查', spot: '辅导员抽查', self: '自查' }[value] || value || '现场检查'
@@ -592,6 +600,7 @@ export default {
 .record-item:first-child { border-top: 0; }
 .ri-score { width: 78rpx; text-align: center; flex: none; }
 .ri-score text:first-child { display: block; font-size: 28rpx; font-weight: 700; line-height: 34rpx; }
+.ri-score-none { display: block; font-size: 24rpx; font-weight: 600; line-height: 34rpx; color: #94a3b8; }
 .is-excellent { color: #059669; }
 .is-good { color: #2563eb; }
 .is-pass { color: #d97706; }
@@ -641,8 +650,10 @@ export default {
 .rp-close { font-size: 22rpx; color: #2563eb; }
 .rp-score-row { display: flex; align-items: baseline; gap: 12rpx; margin: 14rpx 0 10rpx; }
 .rp-score { font-size: 48rpx; font-weight: 700; }
+.rp-score.is-muted { color: #94a3b8; }
 .rp-level { font-size: 24rpx; color: #64748b; }
 .rp-base { font-size: 20rpx; color: #94a3b8; }
+.rp-remark { display: block; margin-bottom: 10rpx; font-size: 21rpx; line-height: 1.5; color: #b45309; }
 .rp-body { flex: 1; min-height: 0; }
 .rp-item { padding: 14rpx 0; border-top: 1rpx solid #f1f5f9; }
 .rp-item-top { display: flex; align-items: center; justify-content: space-between; }

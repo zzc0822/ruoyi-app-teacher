@@ -5,13 +5,26 @@
         <text class="ch-room">{{ roomNo || room.roomNo || '宿舍' }}</text>
         <text class="ch-loc">{{ buildingName || room.buildingName }}{{ room.floorNo ? ' · ' + room.floorNo + 'F' : '' }}</text>
       </view>
-      <view class="ch-score">
+      <view class="ch-score" v-if="checkResult === 'normal'">
         <text class="ch-score-num" :class="scoreClass(finalScore)">{{ finalScore }}</text>
         <text class="ch-score-label">实得分</text>
       </view>
+      <view class="ch-score" v-else>
+        <text class="ch-result-text" :class="checkResult === 'refused' ? 'is-danger' : 'is-muted'">{{ checkResult === 'refused' ? '拒检' : '无人' }}</text>
+        <text class="ch-score-label">本次不计分</text>
+      </view>
     </view>
 
-    <view class="score-strip">
+    <view class="result-bar">
+      <text class="result-cap">检查结果</text>
+      <view class="result-chips">
+        <text class="r-chip" :class="{ active: checkResult === 'normal' }" @click="setResult('normal')">正常评分</text>
+        <text class="r-chip" :class="{ active: checkResult === 'empty' }" @click="setResult('empty')">无人</text>
+        <text class="r-chip" :class="{ active: checkResult === 'refused' }" @click="setResult('refused')">拒检</text>
+      </view>
+    </view>
+
+    <view class="score-strip" v-if="checkResult === 'normal'">
       <view class="ss-item"><text class="ss-num">100</text><text class="ss-label">基础分</text></view>
       <view class="ss-item"><text class="ss-num minus">-{{ deductTotal }}</text><text class="ss-label">扣分</text></view>
       <view class="ss-item"><text class="ss-num">{{ deductions.length }}</text><text class="ss-label">扣分项</text></view>
@@ -23,7 +36,7 @@
       <text class="student-chip" v-for="s in occupants" :key="s.assignId">{{ s.bedNo || '—' }}床 {{ s.studentName }}</text>
     </view>
 
-    <view class="section">
+    <view class="section" v-if="checkResult === 'normal'">
       <view class="section-head">
         <text class="section-title">选择扣分项</text>
         <text class="section-tip">按现场逐项勾选</text>
@@ -55,7 +68,7 @@
       </view>
     </view>
 
-    <view class="section" v-if="deductions.length">
+    <view class="section" v-if="checkResult === 'normal' && deductions.length">
       <view class="section-head">
         <text class="section-title">已选扣分</text>
         <text class="section-tip">每条单独留证</text>
@@ -101,7 +114,7 @@
       </view>
     </view>
 
-    <view class="section">
+    <view class="section" v-if="checkResult === 'normal'">
       <view class="section-head">
         <text class="section-title">违禁品登记</text>
         <text class="section-tip">没有可跳过</text>
@@ -154,13 +167,20 @@
       <view class="section-head">
         <text class="section-title">本次备注</text>
       </view>
-      <textarea v-model="remark" class="remark-input" maxlength="500" placeholder="整体情况、需要后续关注的事项" />
+      <textarea v-model="remark" class="remark-input" maxlength="500"
+                :placeholder="checkResult === 'normal' ? '整体情况、需要后续关注的事项（选填）' : (checkResult === 'empty' ? '请写明敲门无人应答等现场情况（必填）' : '请写明学生拒绝开门等现场情况（必填）')" />
     </view>
 
     <view class="bottom-bar">
       <view class="bar-summary">
-        <text class="bs-score" :class="scoreClass(finalScore)">{{ finalScore }}</text>
-        <text class="bs-label">扣 {{ deductTotal }} 分</text>
+        <template v-if="checkResult === 'normal'">
+          <text class="bs-score" :class="scoreClass(finalScore)">{{ finalScore }}</text>
+          <text class="bs-label">扣 {{ deductTotal }} 分</text>
+        </template>
+        <template v-else>
+          <text class="bs-score is-result" :class="checkResult === 'refused' ? 'is-danger' : 'is-muted'">{{ checkResult === 'refused' ? '拒检' : '无人' }}</text>
+          <text class="bs-label">不计分，计入评比</text>
+        </template>
       </view>
       <view class="bar-save" :class="{ saving: saving }" @click="save">
         <text>{{ saving ? '保存中...' : '保存检查单' }}</text>
@@ -194,6 +214,7 @@ export default {
       occupants: [],
       items: [],
       activeCategory: 'hygiene',
+      checkResult: 'normal',
       deductions: [],
       contrabands: [],
       remark: '',
@@ -269,6 +290,7 @@ export default {
       })
     },
     applyRecord(record) {
+      this.checkResult = record.checkResult || 'normal'
       this.remark = record.remark || ''
       this.deductions = (record.deductionList || []).map(d => ({
         key: 'd' + (++seq),
@@ -408,7 +430,32 @@ export default {
       if (idx > -1) c.ownerXhs.splice(idx, 1)
       else c.ownerXhs.push(xh)
     },
+    setResult(value) {
+      if (this.checkResult === value) return
+      if (value !== 'normal' && (this.deductions.length || this.contrabands.length)) {
+        uni.showModal({
+          title: '切换检查结果',
+          content: '切换为' + (value === 'empty' ? '无人' : '拒检') + '后，已录入的扣分与违禁品将不保存，确认切换？',
+          success: res => {
+            if (res.confirm) {
+              this.deductions = []
+              this.contrabands = []
+              this.checkResult = value
+            }
+          }
+        })
+        return
+      }
+      this.checkResult = value
+    },
     validate() {
+      if (this.checkResult !== 'normal') {
+        if (!String(this.remark || '').trim()) {
+          uni.showToast({ title: this.checkResult === 'empty' ? '请填写无人原因' : '请填写拒检情况', icon: 'none' })
+          return false
+        }
+        return true
+      }
       if (this.deductTotal > 100) {
         uni.showToast({ title: '扣分合计不能超过 100', icon: 'none' })
         return false
@@ -453,11 +500,12 @@ export default {
       const payload = {
         taskId: this.task.taskId,
         roomId: this.roomId,
+        checkResult: this.checkResult,
         checkType: 'spot',
         checkDate: this.task.checkDate,
         checkTime,
-        remark: this.remark,
-        deductionList: this.deductions.map((d, i) => ({
+        remark: String(this.remark || '').trim(),
+        deductionList: this.checkResult === 'normal' ? this.deductions.map((d, i) => ({
           deductionId: d.deductionId || undefined,
           itemId: d.itemId || undefined,
           itemName: String(d.itemName || '').trim(),
@@ -468,8 +516,8 @@ export default {
           sortNo: i + 1,
           involveXh: d.involveXhs.join(','),
           attachmentUrls: d.photos
-        })),
-        contrabandList: this.contrabands.map(c => ({
+        })) : [],
+        contrabandList: this.checkResult === 'normal' ? this.contrabands.map(c => ({
           contrabandId: c.contrabandId || undefined,
           itemName: String(c.itemName || '').trim(),
           itemType: c.itemType,
@@ -480,7 +528,7 @@ export default {
           handleType: c.handleType,
           handleDesc: c.handleDesc,
           attachmentUrls: c.photos
-        }))
+        })) : []
       }
       this.saving = true
       uni.showLoading({ title: '保存中' })
@@ -489,7 +537,8 @@ export default {
         this.saving = false
         if (res.code === 200) {
           const score = res.data && res.data.finalScore != null ? res.data.finalScore : this.finalScore
-          uni.showToast({ title: '已保存 ' + score + ' 分', icon: 'success' })
+          const text = this.checkResult === 'empty' ? '已记为无人' : this.checkResult === 'refused' ? '已记为拒检' : '已保存 ' + score + ' 分'
+          uni.showToast({ title: text, icon: 'success' })
           setTimeout(() => uni.navigateBack(), 600)
         } else {
           uni.showToast({ title: res.msg || '保存失败', icon: 'none' })
@@ -536,6 +585,37 @@ export default {
 .ch-score-num.is-pass { color: #d97706; }
 .ch-score-num.is-fail { color: #dc2626; }
 .ch-score-label { display: block; font-size: 18rpx; color: #94a3b8; }
+.ch-result-text { display: block; font-size: 34rpx; font-weight: 700; line-height: 52rpx; }
+.ch-result-text.is-danger { color: #dc2626; }
+.ch-result-text.is-muted { color: #64748b; }
+.result-bar {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 12rpx;
+  padding: 14rpx 20rpx;
+  background: #fff;
+  border: 1rpx solid #e2e8f0;
+  border-radius: 12rpx;
+}
+.result-cap { flex: none; font-size: 21rpx; color: #64748b; }
+.result-chips { flex: 1; display: flex; gap: 8rpx; }
+.r-chip {
+  flex: 1;
+  padding: 8rpx 0;
+  font-size: 21rpx;
+  text-align: center;
+  color: #64748b;
+  background: #f8fafc;
+  border: 1rpx solid #e2e8f0;
+  border-radius: 8rpx;
+}
+.r-chip.active {
+  color: #1f4d8f;
+  background: #eaf1fb;
+  border-color: #b8cbe7;
+  font-weight: 600;
+}
 .score-strip {
   display: flex;
   margin-top: 12rpx;
@@ -669,6 +749,8 @@ export default {
 .bs-score.is-good { color: #2563eb; }
 .bs-score.is-pass { color: #d97706; }
 .bs-score.is-fail { color: #dc2626; }
+.bs-score.is-result { font-size: 28rpx; }
+.bs-score.is-muted { color: #64748b; }
 .bs-label { display: block; font-size: 18rpx; color: #94a3b8; }
 .bar-save {
   flex: none;

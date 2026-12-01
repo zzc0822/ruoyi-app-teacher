@@ -72,6 +72,17 @@
       </view>
     </view>
 
+    <view class="wb-eval" @click="goEvaluation">
+      <view class="we-left">
+        <view class="we-icon"><uni-icons type="star-filled" size="18" color="#1f4d8f" /></view>
+        <view class="we-copy">
+          <text class="we-title">学期检查评比</text>
+          <text class="we-sub">均分 · 低分预警 · 辅导员与班级排名</text>
+        </view>
+      </view>
+      <uni-icons type="right" size="15" color="#94a3b8" />
+    </view>
+
     <view class="wb-tabs">
       <view class="wb-tab" :class="{ active: tab === 'rooms' }" @click="switchTab('rooms')">
         <text>我的宿舍</text>
@@ -519,6 +530,9 @@ export default {
     goRectify() {
       uni.navigateTo({ url: '/pages/sub-work/dormcheck/rectify' })
     },
+    goEvaluation() {
+      uni.navigateTo({ url: '/pages/sub-work/dormcheck/evaluation' })
+    },
     noop() {}
   }
 }
@@ -594,6 +608,46 @@ export default {
 .qi-icon.is-green { background: #d1fae5; }
 .qi-name { display: block; font-size: 22rpx; font-weight: 600; color: #334155; }
 .qi-desc { display: block; font-size: 18rpx; color: #94a3b8; margin-top: 2rpx; }
+.wb-eval {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 24rpx 16rpx;
+  padding: 18rpx 20rpx;
+  background: #eaf1fb;
+  border: 1rpx solid #cbdcf3;
+  border-radius: 12rpx;
+}
+.we-left {
+  display: flex;
+  align-items: center;
+  gap: 15rpx;
+  min-width: 0;
+}
+.we-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 54rpx;
+  height: 54rpx;
+  background: #fff;
+  border-radius: 12rpx;
+}
+.we-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.we-title {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #1f4d8f;
+}
+.we-sub {
+  margin-top: 3rpx;
+  font-size: 19rpx;
+  color: #5b7595;
+}
 .wb-tabs {
   display: flex;
   margin: 0 24rpx;
