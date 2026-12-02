@@ -43,11 +43,21 @@ export function searchStuinfo(keyword) {
   })
 }
 
-// 获取学生详情（带是否可查看完整信息标记）
-export function getStuinfoDetail(xh) {
+// 获取学生详情（带是否可查看完整信息标记与模块可见性策略）
+export function getStuinfoDetail(xh, scene) {
   return request({
     url: '/api/mini/stuinfo/detail/' + xh,
-    method: 'get'
+    method: 'get',
+    params: scene ? { scene } : {}
+  })
+}
+
+// 获取学生完整档案的宿舍检查、上课出勤与奖助学金（仅本人所带学生返回明细）
+export function getStudentArchive(xh, scene) {
+  return request({
+    url: '/api/mini/stuinfo/archive/' + xh,
+    method: 'get',
+    params: scene ? { scene } : {}
   })
 }
 

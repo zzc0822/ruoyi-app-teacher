@@ -639,7 +639,7 @@
             </view>
             <view class="dp-archive-main">
               <text class="dp-archive-title">学生完整档案</text>
-              <text class="dp-archive-sub">基本信息 · 家庭信息 · 个人信息</text>
+              <text class="dp-archive-sub">基本信息 · 宿舍检查 · 上课出勤 · 奖助学金 · 成长记录</text>
             </view>
             <uni-icons type="right" size="16" color="#94a3b8"></uni-icons>
           </view>
@@ -930,6 +930,7 @@ export default {
     return {
       // 视图配置（从数据库加载）
       viewConfig: null,
+      scene: '',
       // 字典选项（民族、学籍状态）
       mzOptions: [],
       xjztOptions: [],
@@ -1086,7 +1087,8 @@ export default {
       return this.scoreDimensions.some(item => item.value != null)
     }
   },
-  async onLoad() {
+  async onLoad(options) {
+    this.scene = (options && options.scene) || ''
     this.loadStudentDicts()
     // 从数据库加载角色视图配置
     this.viewConfig = await getRoleViewConfig('stuinfo')
@@ -1937,7 +1939,8 @@ export default {
       const xh = this.detailStu && this.detailStu.xh
       if (!xh) return
       this.detailVisible = false
-      uni.navigateTo({ url: '/pages/sub-work/stuinfo/detail?xh=' + xh })
+      const scene = this.scene ? '&scene=' + encodeURIComponent(this.scene) : ''
+      uni.navigateTo({ url: '/pages/sub-work/stuinfo/detail?xh=' + xh + scene })
     },
     switchDetailMode(mode) {
       this.detailMode = mode

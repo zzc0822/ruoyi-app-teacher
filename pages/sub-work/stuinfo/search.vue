@@ -61,6 +61,7 @@ import { searchStuinfo } from '@/api/student/stuinfo'
 export default {
   data() {
     return {
+      scene: '',
       keyword: '',
       list: [],
       loading: false,
@@ -68,6 +69,9 @@ export default {
       showDropdown: false,
       searchTimer: null
     }
+  },
+  onLoad(options) {
+    this.scene = (options && options.scene) || ''
   },
   methods: {
     onFocus() {
@@ -123,8 +127,9 @@ export default {
       this.showDropdown = false
     },
     goDetail(item) {
+      const scene = this.scene ? '&scene=' + encodeURIComponent(this.scene) : ''
       uni.navigateTo({
-        url: '/pages/sub-work/stuinfo/detail?xh=' + item.xh
+        url: '/pages/sub-work/stuinfo/detail?xh=' + item.xh + scene
       })
     },
     formatGender(gender) {
