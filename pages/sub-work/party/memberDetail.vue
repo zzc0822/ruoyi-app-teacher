@@ -10,6 +10,8 @@
         <view class="info-item"><text class="label">学号</text><text class="val">{{ member.xh }}</text></view>
         <view class="info-item"><text class="label">档案号</text><text class="val">{{ member.archiveNo || '—' }}</text></view>
         <view class="info-item"><text class="label">所属支部</text><text class="val">{{ member.branchName || '—' }}</text></view>
+        <view class="info-item"><text class="label">政治面貌</text><text class="val">{{ member.zzmm || '—' }}</text></view>
+        <view class="info-item"><text class="label">当前阶段</text><text class="val">{{ stageLabel(member.currentStage) }}</text></view>
         <view class="info-item"><text class="label">申请日期</text><text class="val">{{ formatDate(member.applyDate) }}</text></view>
       </view>
     </view>

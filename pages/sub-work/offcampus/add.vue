@@ -127,14 +127,21 @@
           </view>
         </picker>
       </view>
-      <view class="form-item" v-if="form.transportType === 'motorcycle' || form.transportType === 'car'">
-        <text class="form-label">关联车辆登记</text>
-        <picker :range="vehicleOptions" range-key="label" @change="onVehicleChange">
+      <view class="form-item" v-if="isOwnVehicle(form.transportType)">
+        <text class="form-label">关联车辆登记 <text class="required">*</text></text>
+        <picker :range="vehicleOptions" range-key="label" :disabled="vehicleOptions.length === 0" @change="onVehicleChange">
           <view class="form-picker">
-            <text :class="{ placeholder: !form.vehicleId }">{{ form.vehicleId ? selectedVehicleLabel : '请选择已登记车辆（可选）' }}</text>
+            <text :class="{ placeholder: !form.vehicleId }">{{ form.vehicleId ? selectedVehicleLabel : (vehicleOptions.length ? '请选择已登记车辆' : '暂无已登记车辆') }}</text>
             <text class="picker-arrow">▼</text>
           </view>
         </picker>
+        <view class="vehicle-hint">
+          <text class="vehicle-hint-text">{{ vehicleHintText }}</text>
+          <view class="vehicle-hint-actions">
+            <text class="vehicle-link" @click="loadStudentVehicles(true)">刷新</text>
+            <text class="vehicle-link" @click="goVehicleAdd">去车辆登记</text>
+          </view>
+        </view>
       </view>
     </view>
 
@@ -163,6 +170,11 @@ export default {
     selectedVehicleLabel() {
       const v = this.vehicleOptions.find(v => v.value === this.form.vehicleId)
       return v ? v.label : ''
+    },
+    vehicleHintText() {
+      if (!this.form.xh) return '请先选择学生'
+      if (!this.vehicleOptions.length) return '该生暂无对应类型的车辆登记，请先到车辆登记新增'
+      return '仅显示与所选交通工具类型一致、未驳回的车辆登记'
     }
   },
   data() {
@@ -195,6 +207,8 @@ export default {
         { label: '地铁', value: 'metro' },
         { label: '电动车', value: 'electric_bike' },
         { label: '摩托车', value: 'motorcycle' },
+        { label: '自行车', value: 'bicycle' },
+        { label: '自驾汽车', value: 'car' },
         { label: '其他', value: 'other' }
       ],
       vehicleOptions: [],
@@ -211,6 +225,12 @@ export default {
     this.watermarkConfigPromise = getWatermarkConfig('offcampus').then(res => {
       this.watermarkConfig = res.data
     }).catch(() => {})
+  },
+  onShow() {
+    // 从车辆登记页返回时重新拉一次，新增车辆可直接出现在下拉里
+    if (this.form.xh && this.isOwnVehicle(this.form.transportType)) {
+      this.loadStudentVehicles(true)
+    }
   },
   methods: {
     /** 外宿类型读字典，字典不可用时保留内置选项 */
@@ -282,8 +302,8 @@ export default {
       this.form.className = stu.className || stu.bjjc || ''
       this.form.xydm = stu.xydm || ''
       this.form.campus = stu.campus || '星湖校区'
-      // 加载该学生的车辆登记列表
-      this.loadStudentVehicles()
+      // 加载该学生的车辆登记列表（按当前交通工具类型过滤）
+      this.loadStudentVehicles(true)
       // 加载该学生的历史外宿申请
       this.loadStudentHistory()
       // 加载该学生的出勤记录
@@ -297,6 +317,7 @@ export default {
       this.form.xydm = ''
       this.form.campus = ''
       this.vehicleOptions = []
+      this.form.vehicleId = null
       this.historyList = []
       this.attendanceList = []
     },
@@ -324,23 +345,62 @@ export default {
         this.attendanceList = []
       }
     },
-    async loadStudentVehicles() {
+    isOwnVehicle(type) {
+      return ['car', 'motorcycle', 'electric_bike', 'bicycle'].indexOf(type) > -1
+    },
+    async loadStudentVehicles(autoSelect) {
+      if (!this.form.xh || !this.isOwnVehicle(this.form.transportType)) {
+        this.vehicleOptions = []
+        this.form.vehicleId = null
+        return
+      }
       try {
-        const res = await listVehicle({ xh: this.form.xh, verifyStatus: 'verified', pageNum: 1, pageSize: 50 })
+        const res = await listVehicle({ xh: this.form.xh, pageNum: 1, pageSize: 100 })
         if (res.code === 200 && res.rows) {
           this.vehicleOptions = res.rows
-            .filter(v => v.vehicleType === 'motorcycle' || v.vehicleType === 'car')
-            .map(v => ({ label: v.plateNo + ' (' + v.vehicleType + ')', value: v.id }))
+            .filter(v => v.vehicleType === this.form.transportType && v.verifyStatus !== 'rejected')
+            .map(v => ({ label: this.vehicleOptionLabel(v), value: v.id }))
+        } else {
+          this.vehicleOptions = []
+        }
+        if (!this.vehicleOptions.some(v => v.value === this.form.vehicleId)) {
+          this.form.vehicleId = null
+        }
+        if (autoSelect && !this.form.vehicleId && this.vehicleOptions.length === 1) {
+          this.form.vehicleId = this.vehicleOptions[0].value
         }
       } catch (e) {
         // 加载车辆列表失败
+        this.vehicleOptions = []
+        this.form.vehicleId = null
       }
+    },
+    vehicleOptionLabel(v) {
+      const typeText = { motorcycle: '摩托车', electric_bike: '电动车', bicycle: '自行车', car: '汽车' }[v.vehicleType] || v.vehicleType
+      const plate = v.plateNo ? v.plateNo : '无车牌'
+      const status = v.verifyStatus === 'pending' ? '·待核实' : ''
+      return plate + ' (' + typeText + status + ')'
+    },
+    goVehicleAdd() {
+      if (!this.form.xh) return uni.showToast({ title: '请先选择学生', icon: 'none' })
+      const params = [
+        'from=offcampus',
+        'xh=' + encodeURIComponent(this.form.xh),
+        'studentName=' + encodeURIComponent(this.form.studentName || ''),
+        'bjdm=' + encodeURIComponent(this.form.bjdm || ''),
+        'className=' + encodeURIComponent(this.form.className || ''),
+        'xydm=' + encodeURIComponent(this.form.xydm || ''),
+        'vehicleType=' + encodeURIComponent(this.form.transportType || '')
+      ].join('&')
+      uni.navigateTo({ url: '/pages/sub-work/vehicle/add?' + params })
     },
     onHousingTypeChange(e) {
       this.form.housingType = this.housingTypeOptions[e.detail.value].value
     },
     onTransportChange(e) {
       this.form.transportType = this.transportOptions[e.detail.value].value
+      this.form.vehicleId = null
+      this.loadStudentVehicles(true)
     },
     onVehicleChange(e) {
       this.form.vehicleId = this.vehicleOptions[e.detail.value].value
@@ -458,6 +518,9 @@ export default {
       if (!this.form.applyReason) return uni.showToast({ title: '请输入外宿理由', icon: 'none' })
       if (this.materialPhotoList.length < 3) return uni.showToast({ title: '请至少上传3张佐证材料', icon: 'none' })
       if (!this.form.transportType) return uni.showToast({ title: '请选择交通工具', icon: 'none' })
+      if (this.isOwnVehicle(this.form.transportType) && !this.form.vehicleId) {
+        return uni.showToast({ title: '请先完成车辆登记并选择关联车辆', icon: 'none' })
+      }
 
       const data = {
         ...this.form,
@@ -519,6 +582,10 @@ export default {
 .period-cell { flex: 1; }
 .period-sep { padding: 0 14rpx; font-size: 24rpx; color: #999; }
 .period-tip { display: block; margin-top: 10rpx; font-size: 22rpx; color: #999; line-height: 32rpx; }
+.vehicle-hint { display: flex; justify-content: space-between; align-items: flex-start; gap: 16rpx; margin-top: 10rpx; }
+.vehicle-hint-text { flex: 1; font-size: 22rpx; color: #999; line-height: 32rpx; }
+.vehicle-hint-actions { display: flex; flex-shrink: 0; gap: 20rpx; }
+.vehicle-link { font-size: 24rpx; color: #667eea; line-height: 32rpx; }
 .history-period { font-size: 22rpx; color: #999; }
 /* 上传提示压在九宫格上方，先看清要交什么再拍 */
 .upload-hint { display: block; font-size: 22rpx; color: #999; line-height: 32rpx; margin-bottom: 16rpx; }

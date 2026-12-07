@@ -36,6 +36,14 @@
         <text class="info-label">外宿理由</text>
         <text class="info-value">{{ detail.applyReason }}</text>
       </view>
+      <view class="info-row" v-if="detail.transportType">
+        <text class="info-label">交通工具</text>
+        <text class="info-value">{{ getTransportText(detail.transportType) }}</text>
+      </view>
+      <view class="info-row" v-if="detail.vehicleId">
+        <text class="info-label">关联车辆</text>
+        <text class="info-value">{{ vehicleDisplay }}</text>
+      </view>
     </view>
 
     <!-- 佐证材料：不分门别类，新旧数据合并成一组 -->
@@ -125,6 +133,7 @@
 
 <script>
 import { getOffcampus, getOffcampusHistory, getOffcampusAttendance } from '@/api/affair/offcampus'
+import { getVehicle } from '@/api/affair/vehicle'
 import { mergePhotoFields } from '@/utils/image'
 import { getDicts } from '@/api/system/dict/data'
 import verifyCapture from '@/components/verify-capture/index.vue'
@@ -137,6 +146,7 @@ export default {
     return {
       id: null,
       detail: {},
+      vehicleInfo: null,
       verifyPhotoList: [],
       verifyRemark: '',
       captureInfo: null,
@@ -175,6 +185,11 @@ export default {
       const longitude = Number(this.captureInfo.longitude)
       if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return '未获取到坐标'
       return '北纬' + latitude.toFixed(6) + '，东经' + longitude.toFixed(6)
+    },
+    vehicleDisplay() {
+      if (!this.vehicleInfo) return '已登记（#' + this.detail.vehicleId + '）'
+      const typeText = { motorcycle: '摩托车', electric_bike: '电动车', bicycle: '自行车', car: '汽车' }[this.vehicleInfo.vehicleType] || this.vehicleInfo.vehicleType
+      return (this.vehicleInfo.plateNo || '无车牌') + ' · ' + typeText
     },
     verifyLocationCheck() {
       const rawLatitude = this.captureInfo ? this.captureInfo.latitude : null
@@ -239,6 +254,11 @@ export default {
         const res = await getOffcampus(this.id)
         if (res.data) {
           this.detail = res.data
+          if (this.detail.vehicleId) {
+            getVehicle(this.detail.vehicleId).then(v => {
+              this.vehicleInfo = v.data || null
+            }).catch(() => { this.vehicleInfo = null })
+          }
           // 加载历史申请
           if (this.detail.xh) {
             const histRes = await getOffcampusHistory(this.detail.xh)
@@ -274,6 +294,11 @@ export default {
       if (!type) return '-'
       const hit = this.housingTypeOptions.find(o => o.value === type)
       return hit ? hit.label : type
+    },
+    getTransportText(type) {
+      if (!type) return '-'
+      const map = { train: '火车', plane: '飞机', bus: '汽车', walk: '步行', metro: '地铁', electric_bike: '电动车', motorcycle: '摩托车', bicycle: '自行车', car: '自驾汽车', other: '其他' }
+      return map[type] || type
     },
     loadHousingTypes() {
       return getDicts('fd_offcampus_housing_type').then(res => {

@@ -377,6 +377,17 @@
         "navigationBarTitleText": "请假详情"
       }
     }, {
+      "path": "inbox/index",
+      "style": {
+        "navigationBarTitleText": "统一待办",
+        "enablePullDownRefresh": true
+      }
+    }, {
+      "path": "inbox/detail",
+      "style": {
+        "navigationBarTitleText": "待办详情"
+      }
+    }, {
       "path": "todo/index",
       "style": {
         "navigationBarTitleText": "待办事项"

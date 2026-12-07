@@ -57,6 +57,10 @@
         <text class="info-label">交通工具</text>
         <text class="info-value">{{ getTransportText(detail.transportType) }}</text>
       </view>
+      <view class="info-row" v-if="detail.vehicleId">
+        <text class="info-label">关联车辆</text>
+        <text class="info-value">{{ vehicleDisplay }}</text>
+      </view>
     </view>
 
     <!-- 佐证材料：不分门别类，新旧数据合并成一组 -->
@@ -143,6 +147,7 @@
 
 <script>
 import { getOffcampus, approveOffcampus, getOffcampusHistory } from '@/api/affair/offcampus'
+import { getVehicle } from '@/api/affair/vehicle'
 import { getDicts } from '@/api/system/dict/data'
 import { mergePhotoFields } from '@/utils/image'
 import OffcampusLocation from '@/components/offcampus-location/offcampus-location.vue'
@@ -152,6 +157,7 @@ export default {
   data() {
     return {
       detail: {},
+      vehicleInfo: null,
       historyList: [],
       approvalOpinion: '',
       // 字典拉取前的兜底选项，onLoad 里会被字典结果整体替换
@@ -190,6 +196,11 @@ export default {
     },
     verifyUrls() {
       return mergePhotoFields(this.detail.verifyPhotos)
+    },
+    vehicleDisplay() {
+      if (!this.vehicleInfo) return '已登记（#' + this.detail.vehicleId + '）'
+      const typeText = { motorcycle: '摩托车', electric_bike: '电动车', bicycle: '自行车', car: '汽车' }[this.vehicleInfo.vehicleType] || this.vehicleInfo.vehicleType
+      return (this.vehicleInfo.plateNo || '无车牌') + ' · ' + typeText
     }
   },
   onLoad(options) {
@@ -203,6 +214,11 @@ export default {
         const res = await getOffcampus(id)
         if (res.data) {
           this.detail = res.data
+          if (this.detail.vehicleId) {
+            getVehicle(this.detail.vehicleId).then(v => {
+              this.vehicleInfo = v.data || null
+            }).catch(() => { this.vehicleInfo = null })
+          }
           if (this.detail.xh) {
             const histRes = await getOffcampusHistory(this.detail.xh)
             if (histRes.data) {

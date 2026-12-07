@@ -395,12 +395,13 @@ import { countBookingTasks } from '@/api/stumanage/venue'
 
 // 全量功能定义
 const ALL_FUNCS = [
+  { key: 'inbox', name: '统一待办', icon: 'list', color: 'blue', url: '/pages/sub-work/inbox/index' },
   { key: 'stuinfo', name: '我的学生', icon: 'person-filled', color: 'blue', url: '/pages/sub-work/stuinfo/index' },
   { key: 'classcheck', name: '查课管理', icon: 'checkbox-filled', color: 'green', url: '/pages/sub-work/classcheck/index' },
   { key: 'inspection', name: '学风检查', icon: 'compose', color: 'cyan', url: '/pages/sub-work/inspection/index' },
   { key: 'talk', name: '谈心谈话', icon: 'chat-filled', color: 'orange', url: '/pages/sub-work/talk/index' },
   { key: 'leave', name: '请假管理', icon: 'paperplane-filled', color: 'red', url: '/pages/sub-work/leave/index' },
-  { key: 'todo', name: '待办事项', icon: 'flag-filled', color: 'purple', url: '/pages/sub-work/todo/index' },
+  { key: 'todo', name: '日程待办', icon: 'flag-filled', color: 'purple', url: '/pages/sub-work/todo/index' },
   { key: 'party', name: '党务管理', icon: 'star-filled', color: 'red', url: '/pages/sub-work/party/index' },
   { key: 'vehicle', name: '车辆登记', icon: 'map', color: 'cyan', url: '/pages/sub-work/vehicle/index' },
   { key: 'offcampus', name: '外宿管理', icon: 'home', color: 'purple', url: '/pages/sub-work/offcampus/index' },
@@ -408,7 +409,7 @@ const ALL_FUNCS = [
 ]
 
 // 默认常用功能 key
-const DEFAULT_COMMON = ['stuinfo', 'classcheck', 'talk', 'leave', 'todo']
+const DEFAULT_COMMON = ['inbox', 'stuinfo', 'classcheck', 'talk', 'leave']
 
 const STORAGE_KEY = 'work_common_funcs'
 // 金句内容延伸至顶部背景区底部。
@@ -573,19 +574,19 @@ export default {
     },
     allStudentFuncs() {
       const funcs = (this.miniConfig.student && this.miniConfig.student.funcs) || {}
-      const funcKeyMap = { stuinfo: 'stuinfo', classcheck: 'classcheck', inspection: 'inspection', talk: 'talk', leave: 'leave', offcampus: 'offcampus', dormcheck: 'dormcheck' }
+      const funcKeyMap = { stuinfo: 'stuinfo', classcheck: 'classcheck', inspection: 'inspection', talk: 'talk', leave: 'leave', offcampus: 'offcampus', vehicle: 'vehicle', dormcheck: 'dormcheck' }
       return ALL_FUNCS.filter(f => funcKeyMap[f.key] && funcs[funcKeyMap[f.key]])
     },
     commonList() {
       const studentFuncs = (this.miniConfig.student && this.miniConfig.student.funcs) || {}
-      const funcKeyMap = { stuinfo: 'stuinfo', classcheck: 'classcheck', inspection: 'inspection', talk: 'talk', leave: 'leave', offcampus: 'offcampus', dormcheck: 'dormcheck' }
+      const funcKeyMap = { stuinfo: 'stuinfo', classcheck: 'classcheck', inspection: 'inspection', talk: 'talk', leave: 'leave', offcampus: 'offcampus', vehicle: 'vehicle', dormcheck: 'dormcheck' }
       return this.commonKeys
         .map(k => ALL_FUNCS.find(f => f.key === k))
         .filter(f => this.isCommonFuncAllowed(f, studentFuncs, funcKeyMap))
     },
     availableToAdd() {
       const studentFuncs = (this.miniConfig.student && this.miniConfig.student.funcs) || {}
-      const funcKeyMap = { stuinfo: 'stuinfo', classcheck: 'classcheck', inspection: 'inspection', talk: 'talk', leave: 'leave', offcampus: 'offcampus', dormcheck: 'dormcheck' }
+      const funcKeyMap = { stuinfo: 'stuinfo', classcheck: 'classcheck', inspection: 'inspection', talk: 'talk', leave: 'leave', offcampus: 'offcampus', vehicle: 'vehicle', dormcheck: 'dormcheck' }
       return ALL_FUNCS.filter(f =>
         !this.commonKeys.includes(f.key) &&
         this.isCommonFuncAllowed(f, studentFuncs, funcKeyMap)

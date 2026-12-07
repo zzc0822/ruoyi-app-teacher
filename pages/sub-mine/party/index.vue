@@ -12,7 +12,7 @@
       <view class="member-card">
         <view class="card-header">
           <view class="name-row">
-            <text class="name">{{ member.studentName || member.xh }}</text>
+            <text class="name">{{ member.studentName || member.memberName || member.xh }}</text>
             <text class="stage-tag" :class="'stage-' + member.currentStage">{{ stageLabel(member.currentStage) }}</text>
           </view>
           <view class="archive-row" v-if="member.archiveNo">
@@ -21,11 +21,12 @@
           </view>
         </view>
         <view class="card-body">
-          <view class="info-row"><text class="label">学号：</text><text>{{ member.xh }}</text></view>
-          <view class="info-row"><text class="label">政治面貌：</text><text class="highlight">{{ zzmmLabel(member.currentStage) }}</text></view>
+          <view class="info-row"><text class="label">{{ member.memberType === 'teacher' ? '工号' : '学号' }}：</text><text>{{ member.xh }}</text></view>
+          <view class="info-row"><text class="label">政治面貌：</text><text class="highlight">{{ member.zzmm || '—' }}</text></view>
+          <view class="info-row"><text class="label">当前阶段：</text><text>{{ stageLabel(member.currentStage) }}</text></view>
           <view class="info-row"><text class="label">所属支部：</text><text>{{ member.branchName || '—' }}</text></view>
           <view class="info-row"><text class="label">递交申请：</text><text>{{ formatDate(member.applyDate) }}</text></view>
-          <view class="info-row"><text class="label">当前状态：</text><text>{{ statusLabel(member.stageStatus) }}</text></view>
+          <view class="info-row"><text class="label">阶段状态：</text><text>{{ statusLabel(member.stageStatus) }}</text></view>
           <view class="info-row"><text class="label">党费缴纳：</text><text :class="lastFeePaid ? 'fee-paid' : 'fee-unpaid'">{{ lastFeeText }}</text></view>
         </view>
       </view>
@@ -87,10 +88,6 @@ export default {
   onShow() { this.loadInfo() },
   methods: {
     stageLabel(code) { return stageMap[code] || code || '—' },
-    zzmmLabel(stage) {
-      const map = { APPLICANT: '入党申请人', ACTIVIST: '入党积极分子', TARGET: '发展对象', PROBATIONARY: '中共预备党员', FORMAL: '中共党员' }
-      return map[stage] || '群众'
-    },
     statusLabel(s) { return s === '0' ? '进行中' : s === '1' ? '已完成' : '已终止' },
     formatDate(d) { return d ? d.substring(0, 10) : '—' },
     loadInfo() {

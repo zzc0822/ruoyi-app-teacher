@@ -86,6 +86,11 @@ export default {
     value: {
       type: Array,
       default: () => []
+    },
+    // 外部带入的已选学生（如从外宿登记跳转车辆登记）
+    initialStudent: {
+      type: Object,
+      default: null
     }
   },
   data() {
@@ -105,6 +110,15 @@ export default {
       handler(val) {
         if (this.mode === 'multi' && Array.isArray(val)) {
           this.selectedList = [...val]
+        }
+      },
+      immediate: true,
+      deep: true
+    },
+    initialStudent: {
+      handler(val) {
+        if (this.mode === 'single' && val && val.xh) {
+          this.selectedStudent = { ...val }
         }
       },
       immediate: true,

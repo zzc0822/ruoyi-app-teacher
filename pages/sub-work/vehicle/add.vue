@@ -4,7 +4,7 @@
       <view class="card-title">学生信息</view>
       <view class="form-item">
         <text class="form-label">选择学生 <text class="required">*</text></text>
-        <student-picker ref="stuPicker" placeholder="输入姓名或学号搜索" @select="onStudentSelect" @clear="onStudentClear"></student-picker>
+        <student-picker ref="stuPicker" :initial-student="initialStudent" placeholder="输入姓名或学号搜索" @select="onStudentSelect" @clear="onStudentClear"></student-picker>
       </view>
       <view class="form-item">
         <text class="form-label">学号</text>
@@ -18,6 +18,10 @@
         <text class="form-label">班级</text>
         <input class="form-input" v-model="form.className" placeholder="自动填充" disabled />
       </view>
+    </view>
+
+    <view class="form-card" v-if="from === 'offcampus'">
+      <view class="from-hint">从外宿登记进入，提交后自动核实车辆并返回外宿申请页带出这辆车</view>
     </view>
 
     <view class="form-card">
@@ -134,6 +138,8 @@ export default {
         applyReason: ''
       },
       showPlateKeyboard: false,
+      from: '',
+      initialStudent: null,
       watermarkConfig: null,
       submitting: false,
       vehicleTypeOptions: [
@@ -144,7 +150,24 @@ export default {
       ]
     }
   },
-  onLoad() {
+  onLoad(options) {
+    this.from = (options && options.from) || ''
+    if (options && options.xh) {
+      this.initialStudent = {
+        xh: options.xh,
+        studentName: options.studentName || '',
+        bjdm: options.bjdm || '',
+        className: options.className || '',
+        xydm: options.xydm || ''
+      }
+      Object.assign(this.form, this.initialStudent)
+      if (options.vehicleType && this.vehicleTypeOptions.some(v => v.value === options.vehicleType)) {
+        this.form.vehicleType = options.vehicleType
+      }
+      if (!this.form.applyReason) {
+        this.form.applyReason = '外宿通勤车辆登记'
+      }
+    }
     getWatermarkConfig('vehicle').then(res => {
       this.watermarkConfig = res.data
     }).catch(() => {})
@@ -209,6 +232,9 @@ export default {
       if (this.submitting) return
       if (!this.form.xh) return uni.showToast({ title: '请选择学生', icon: 'none' })
       if (!this.form.vehicleType) return uni.showToast({ title: '请选择车辆类型', icon: 'none' })
+      if ((this.form.vehicleType === 'motorcycle' || this.form.vehicleType === 'car') && !this.form.plateNo) {
+        return uni.showToast({ title: '请输入车牌号', icon: 'none' })
+      }
       if (!this.form.vehiclePhoto) return uni.showToast({ title: '请上传车辆照片', icon: 'none' })
       if (!this.form.applyReason) return uni.showToast({ title: '请输入申请理由', icon: 'none' })
 
@@ -229,11 +255,12 @@ export default {
 
       try {
         this.submitting = true
+        const fromOffcampus = this.from === 'offcampus'
         const result = await enqueueRequest({
-          businessType: 'vehicle_add',
+          businessType: fromOffcampus ? 'vehicle_register' : 'vehicle_add',
           title: '车辆登记：' + (this.form.studentName || this.form.xh),
           request: {
-            url: '/api/vehicle',
+            url: fromOffcampus ? '/api/vehicle/register' : '/api/vehicle',
             method: 'post',
             data
           },
@@ -241,7 +268,7 @@ export default {
         })
         flushOfflineQueue()
         uni.showToast({
-          title: result.duplicate ? '该登记已在后台处理' : '已提交，照片后台上传',
+          title: result.duplicate ? '该登记已在后台处理' : (fromOffcampus ? '已登记并核实' : '已提交，照片后台上传'),
           icon: 'none'
         })
         setTimeout(() => uni.navigateBack(), 800)
@@ -270,6 +297,14 @@ export default {
   margin: 20rpx;
   border-radius: 12rpx;
   padding: 24rpx;
+}
+.from-hint {
+  font-size: 24rpx;
+  color: #667eea;
+  background: #eef1ff;
+  border-radius: 8rpx;
+  padding: 16rpx 20rpx;
+  line-height: 36rpx;
 }
 .card-title {
   font-size: 30rpx;
