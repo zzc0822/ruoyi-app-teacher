@@ -41,9 +41,9 @@
         </view>
         <view class="sc-body">
           <view class="sc-info-row">
-            <text class="sc-label">{{ item.scene === 'dorm' ? '宿舍' : '班级' }}</text>
+            <text class="sc-label">{{ item.scene === 'dorm' ? '范围' : '班级' }}</text>
             <text class="sc-value">
-              {{ item.scene === 'dorm' ? ((item.dormBuilding || '-') + ' ' + (item.dormFloor || '')) : (item.className || item.bjdm || '-') }}
+              {{ item.scene === 'dorm' ? dormScopeText(item) : (item.className || item.bjdm || '-') }}
             </text>
           </view>
           <view class="sc-info-row" v-if="item.courseName">
@@ -121,7 +121,7 @@ export default {
       tab: 'active',
       list: [],
       activeCount: 0,
-      typeMap: { code: '口令点名', qr: '二维码点名', location: '定位点名' },
+      typeMap: { code: '口令点名', qr: '二维码点名', location: '定位点名', gesture: '图形签到', photo: '拍照签到' },
       statusMap: { '0': '进行中', '1': '已结束', '2': '已取消' },
       convertMap: { '0': '待确认', '1': '已转换', '2': '已拒绝' },
       codeModalVisible: false,
@@ -176,6 +176,13 @@ export default {
           })
         }
       })
+    },
+    dormScopeText(item) {
+      const roomCount = item.dormRooms ? String(item.dormRooms).split(',').filter(Boolean).length : 0
+      if (item.dormScopeType === 'all') return '全部管辖宿舍 · ' + roomCount + '间'
+      if (item.dormScopeType === 'class') return '按班级 · ' + roomCount + '间'
+      if (item.dormScopeType === 'building') return '按楼栋 · ' + roomCount + '间'
+      return ((item.dormBuilding || '-') + ' ' + (item.dormFloor || '') + ' · ' + roomCount + '间').trim()
     },
     goDetail(item) {
       uni.navigateTo({ url: '/pages/sub-work/sign/detail?sessionId=' + item.sessionId })
@@ -245,6 +252,8 @@ export default {
 .sc-type-tag.type-code { background: #ecf5ff; color: #409EFF; }
 .sc-type-tag.type-qr { background: #f0f9eb; color: #67C23A; }
 .sc-type-tag.type-location { background: #fdf6ec; color: #E6A23C; }
+.sc-type-tag.type-gesture { background: #fef0f0; color: #c45656; }
+.sc-type-tag.type-photo { background: #f4f4f5; color: #667085; }
 .sc-status-row { display: flex; align-items: center; gap: 8px; }
 .sc-status { font-size: 12px; padding: 2px 8px; border-radius: 4px; }
 .sc-status.status-0 { background: #f0f9eb; color: #67C23A; }

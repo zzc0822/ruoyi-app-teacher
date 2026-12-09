@@ -44,7 +44,8 @@
       <view class="deduct-item" v-for="d in detail.deductionList" :key="d.deductionId">
         <view class="deduct-head">
           <text class="deduct-name">{{ d.itemName }}</text>
-          <text class="deduct-score">-{{ d.deductScore }}</text>
+          <text class="deduct-score" v-if="Number(d.deductScore) > 0">-{{ d.deductScore }}</text>
+          <text class="deduct-score is-muted" v-else>不计分</text>
         </view>
         <text class="deduct-desc" v-if="d.description">{{ d.description }}</text>
         <text class="deduct-stu" v-if="d.involveNames">涉及：{{ d.involveNames }}</text>
@@ -312,6 +313,7 @@ export default {
 .deduct-head { display: flex; align-items: baseline; }
 .deduct-name { font-size: 26rpx; color: #333; }
 .deduct-score { margin-left: auto; font-size: 26rpx; color: #f44336; font-weight: 500; }
+.deduct-score.is-muted { color: #94a3b8; }
 .deduct-desc { display: block; font-size: 24rpx; color: #666; margin-top: 6rpx; }
 .deduct-stu { display: block; font-size: 22rpx; color: #999; margin-top: 4rpx; }
 .photo-grid { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 12rpx; }

@@ -27,7 +27,7 @@
     <view class="score-strip" v-if="checkResult === 'normal'">
       <view class="ss-item"><text class="ss-num">100</text><text class="ss-label">基础分</text></view>
       <view class="ss-item"><text class="ss-num minus">-{{ deductTotal }}</text><text class="ss-label">扣分</text></view>
-      <view class="ss-item"><text class="ss-num">{{ deductions.length }}</text><text class="ss-label">扣分项</text></view>
+      <view class="ss-item"><text class="ss-num">{{ deductions.length }}</text><text class="ss-label">问题项</text></view>
       <view class="ss-item"><text class="ss-num">{{ contrabands.length }}</text><text class="ss-label">违禁品</text></view>
     </view>
 
@@ -38,7 +38,7 @@
 
     <view class="section" v-if="checkResult === 'normal'">
       <view class="section-head">
-        <text class="section-title">选择扣分项</text>
+        <text class="section-title">选择检查问题项</text>
         <text class="section-tip">按现场逐项勾选</text>
       </view>
       <scroll-view scroll-x class="cat-scroll">
@@ -51,7 +51,12 @@
         <view class="item-row" v-for="it in categoryItems" :key="it.itemId" @click="addDeduction(it)">
           <view class="item-main">
             <text class="item-name">{{ it.itemName }}</text>
-            <text class="item-meta">扣 {{ it.deductScore }} 分<text v-if="it.needPhoto === '1'"> · 需拍照</text><text v-if="it.needRectify === '1'"> · 默认整改</text></text>
+            <text class="item-meta">
+              <text v-if="it.deductFlag === '0'">仅留痕，不扣分</text>
+              <text v-else>扣 {{ it.deductScore }} 分</text>
+              <text v-if="it.needPhoto === '1'"> · 需拍照</text>
+              <text v-if="it.needRectify === '1'"> · 默认整改</text>
+            </text>
           </view>
           <view class="item-add">
             <uni-icons :type="isPicked(it.itemId) ? 'checkmarkempty' : 'plusempty'" size="15"
@@ -64,22 +69,23 @@
       </view>
       <view class="custom-row" @click="addCustomDeduction">
         <uni-icons type="compose" size="14" color="#64748b" />
-        <text>自定义扣分项</text>
+        <text>自定义问题项</text>
       </view>
     </view>
 
     <view class="section" v-if="checkResult === 'normal' && deductions.length">
       <view class="section-head">
-        <text class="section-title">已选扣分</text>
+        <text class="section-title">已选问题项</text>
         <text class="section-tip">每条单独留证</text>
       </view>
       <view class="ded-card" v-for="(d, di) in deductions" :key="d.key">
         <view class="ded-top">
-          <input v-model="d.itemName" class="ded-name-input" placeholder="扣分项名称" />
-          <view class="ded-score-box">
+          <input v-model="d.itemName" class="ded-name-input" placeholder="问题项名称" />
+          <view class="ded-score-box" v-if="d.deductFlag !== '0'">
             <text class="ded-minus">-</text>
             <input v-model="d.deductScore" type="digit" class="ded-score-input" />
           </view>
+          <text class="ded-not-deduct" v-else>不计分</text>
           <text class="ded-del" @click="removeDeduction(di)">删除</text>
         </view>
         <textarea v-model="d.description" class="ded-desc" placeholder="现场说明：哪张床、什么问题，写清楚便于复核" maxlength="300" />
@@ -110,7 +116,7 @@
             <text class="photo-add-text">{{ d.photos.length ? '继续拍' : '拍照留证' }}</text>
           </view>
         </view>
-        <text class="photo-hint" v-if="needPhotoOf(d)">该项按标准必须上传现场照片</text>
+        <text class="photo-hint">每条问题项都要上传现场照片留底</text>
       </view>
     </view>
 
@@ -299,6 +305,7 @@ export default {
         itemName: d.itemName,
         category: d.category,
         deductScore: d.deductScore == null ? 2 : Number(d.deductScore),
+        deductFlag: Number(d.deductScore) === 0 ? '0' : '1',
         description: d.description || '',
         needRectify: d.needRectify || '0',
         involveXhs: d.involveXh ? String(d.involveXh).split(',').filter(x => !!x) : [],
@@ -323,7 +330,7 @@ export default {
     },
     addDeduction(item) {
       if (this.isPicked(item.itemId)) {
-        uni.showToast({ title: '该扣分项已添加', icon: 'none' })
+        uni.showToast({ title: '该问题项已添加', icon: 'none' })
         return
       }
       this.deductions.push({
@@ -332,7 +339,8 @@ export default {
         itemId: item.itemId,
         itemName: item.itemName,
         category: item.category,
-        deductScore: Number(item.deductScore || 2),
+        deductFlag: item.deductFlag === '0' ? '0' : '1',
+        deductScore: item.deductFlag === '0' ? 0 : Number(item.deductScore || 2),
         description: '',
         needRectify: item.needRectify || '0',
         involveXhs: [],
@@ -347,6 +355,7 @@ export default {
         itemName: '',
         category: this.activeCategory,
         deductScore: 2,
+        deductFlag: '1',
         description: '',
         needRectify: '0',
         involveXhs: [],
@@ -363,10 +372,6 @@ export default {
     },
     toggleRectify(d, e) {
       d.needRectify = e.detail.value ? '1' : '0'
-    },
-    needPhotoOf(d) {
-      const item = this.items.find(it => it.itemId === d.itemId)
-      return item && item.needPhoto === '1'
     },
     choosePhoto(target) {
       const remain = 6 - target.photos.length
@@ -466,11 +471,13 @@ export default {
           uni.showToast({ title: '第 ' + (i + 1) + ' 项缺少名称', icon: 'none' })
           return false
         }
-        if (!Number(d.deductScore) || Number(d.deductScore) <= 0) {
+        if (d.deductFlag === '0') {
+          d.deductScore = 0
+        } else if (!Number(d.deductScore) || Number(d.deductScore) <= 0) {
           uni.showToast({ title: '第 ' + (i + 1) + ' 项扣分需大于 0', icon: 'none' })
           return false
         }
-        if (this.needPhotoOf(d) && !d.photos.length) {
+        if (!d.photos.length) {
           uni.showToast({ title: '「' + d.itemName + '」必须拍照', icon: 'none' })
           return false
         }
@@ -510,7 +517,7 @@ export default {
           itemId: d.itemId || undefined,
           itemName: String(d.itemName || '').trim(),
           category: d.category,
-          deductScore: Number(d.deductScore),
+          deductScore: d.deductFlag === '0' ? 0 : Number(d.deductScore),
           description: d.description,
           needRectify: d.needRectify,
           sortNo: i + 1,
@@ -664,6 +671,7 @@ export default {
 .ded-score-box { display: flex; align-items: center; flex: none; }
 .ded-minus { font-size: 24rpx; color: #dc2626; }
 .ded-score-input { width: 56rpx; text-align: center; font-size: 26rpx; font-weight: 700; color: #dc2626; }
+.ded-not-deduct { flex: none; font-size: 20rpx; color: #64748b; background: #f1f5f9; border-radius: 4rpx; padding: 2rpx 8rpx; }
 .ded-del { flex: none; font-size: 19rpx; color: #dc2626; }
 .ded-desc, .remark-input {
   width: 100%;

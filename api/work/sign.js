@@ -55,3 +55,19 @@ export function markSignRecord(recordId, signStatus) {
 export function listSignRecord(query) {
   return request({ url: '/stumanage/sign/record/list', method: 'get', params: query })
 }
+
+export function getSignDormScopeOptions() {
+  return request({ url: '/stumanage/sign/dorm/scope-options', method: 'get' })
+}
+
+export function listSignDormFloors(buildingId) {
+  return request({ url: '/stumanage/sign/dorm/floors', method: 'get', params: { buildingId } })
+}
+
+export function listSignDormRooms(buildingId, floorId) {
+  return request({ url: '/stumanage/sign/dorm/rooms', method: 'get', params: { buildingId, floorId } })
+}
+
+export function previewSignDormScope(params) {
+  return request({ url: '/stumanage/sign/dorm/preview', method: 'get', params })
+}

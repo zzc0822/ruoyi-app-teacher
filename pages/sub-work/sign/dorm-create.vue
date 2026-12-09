@@ -1,56 +1,94 @@
 <template>
   <view class="page-container">
     <view class="form-section">
-      <view class="section-title">晚寝确认范围</view>
-      <view class="field-label">楼栋</view>
-      <scroll-view scroll-x class="chip-scroll">
-        <view class="chips">
+      <view class="section-title">点名范围</view>
+      <view class="scope-tabs">
+        <view
+          v-for="tab in scopeTabs"
+          :key="tab.value"
+          class="scope-tab"
+          :class="{ active: form.dormScopeType === tab.value }"
+          @click="switchScope(tab.value)"
+        >{{ tab.label }}</view>
+      </view>
+
+      <view v-if="form.dormScopeType === 'all'" class="scope-tip">
+        覆盖你当前管辖的全部宿舍，后端按带班学生范围自动圈定房间
+      </view>
+
+      <view v-if="form.dormScopeType === 'class'">
+        <view class="field-label">班级（可多选）</view>
+        <view class="chip-wrap">
           <view
-            v-for="item in buildingOptions"
+            v-for="item in scopeOptions.classes"
+            :key="item.bjdm"
+            class="chip"
+            :class="{ active: form.dormClasses.includes(item.bjdm) }"
+            @click="toggleClass(item.bjdm)"
+          >{{ item.label }} · {{ item.occupied || 0 }}人</view>
+        </view>
+      </view>
+
+      <view v-if="form.dormScopeType === 'building'">
+        <view class="field-label">楼栋（可多选）</view>
+        <view class="chip-wrap">
+          <view
+            v-for="item in scopeOptions.buildings"
             :key="item.buildingId"
             class="chip"
-            :class="{ active: String(buildingId) === String(item.buildingId) }"
-            @click="pickBuilding(item)"
-          >
-            {{ item.label }}
-          </view>
+            :class="{ active: form.dormBuildings.includes(item.buildingId) }"
+            @click="toggleBuilding(item.buildingId)"
+          >{{ item.label }} · {{ item.occupied || 0 }}人</view>
         </view>
-      </scroll-view>
+      </view>
 
-      <view v-if="buildingId">
-        <view class="field-label">楼层</view>
+      <view v-if="form.dormScopeType === 'room'">
+        <view class="field-label">楼栋</view>
         <scroll-view scroll-x class="chip-scroll">
           <view class="chips">
             <view
-              v-for="item in floorOptions"
-              :key="item.floorId"
+              v-for="item in buildingOptions"
+              :key="item.buildingId"
               class="chip"
-              :class="{ active: String(floorId) === String(item.floorId) }"
-              @click="pickFloor(item)"
-            >
-              {{ item.label }}
-            </view>
+              :class="{ active: String(buildingId) === String(item.buildingId) }"
+              @click="pickBuilding(item)"
+            >{{ item.label }}</view>
           </view>
         </scroll-view>
-      </view>
 
-      <view v-if="floorId">
-        <view class="field-label">选择房间</view>
-        <view class="room-grid">
-          <view
-            v-for="room in roomOptions"
-            :key="room.roomId"
-            class="room-item"
-            :class="{ active: isRoomSelected(room.roomId) }"
-            @click="toggleRoom(room)"
-          >
-            <text class="room-name">{{ room.label }}</text>
-            <text class="room-state">{{ isRoomSelected(room.roomId) ? '已选' : '选择' }}</text>
+        <view v-if="buildingId">
+          <view class="field-label">楼层</view>
+          <scroll-view scroll-x class="chip-scroll">
+            <view class="chips">
+              <view
+                v-for="item in floorOptions"
+                :key="item.floorId"
+                class="chip"
+                :class="{ active: String(floorId) === String(item.floorId) }"
+                @click="pickFloor(item)"
+              >{{ item.label }}</view>
+            </view>
+          </scroll-view>
+        </view>
+
+        <view v-if="floorId">
+          <view class="field-label">选择宿舍</view>
+          <view class="room-grid">
+            <view
+              v-for="room in roomOptions"
+              :key="room.roomId"
+              class="room-item"
+              :class="{ active: isRoomSelected(room.roomId) }"
+              @click="toggleRoom(room)"
+            >
+              <text class="room-name">{{ room.label }}</text>
+              <text class="room-state">{{ isRoomSelected(room.roomId) ? '已选' : '选择' }}</text>
+            </view>
           </view>
         </view>
       </view>
 
-      <view class="selected-box" v-if="selectedRooms.length">
+      <view class="selected-box" v-if="form.dormScopeType === 'room' && selectedRooms.length">
         <view class="selected-head">
           <text>已选 {{ selectedRooms.length }} 间</text>
           <text class="clear-link" @click="clearRooms">清空</text>
@@ -61,6 +99,8 @@
           </text>
         </view>
       </view>
+
+      <view class="scope-summary" v-if="scopeSummaryText">{{ scopeSummaryText }}</view>
     </view>
 
     <view class="form-section">
@@ -77,6 +117,14 @@
         <view class="mode-item" :class="{ active: form.signType === 'location' }" @click="form.signType = 'location'">
           <uni-icons type="location" size="25" color="#b56a20"></uni-icons>
           <text>楼栋定位</text>
+        </view>
+        <view class="mode-item" :class="{ active: form.signType === 'gesture' }" @click="pickSignType('gesture')">
+          <uni-icons type="settings" size="25" color="#b04646"></uni-icons>
+          <text>图形签到</text>
+        </view>
+        <view class="mode-item" :class="{ active: form.signType === 'photo' }" @click="pickSignType('photo')">
+          <uni-icons type="camera" size="25" color="#3f7d5f"></uni-icons>
+          <text>拍照签到</text>
         </view>
       </view>
       <view class="mode-note">
@@ -121,8 +169,13 @@
 </template>
 
 <script>
-import { addSignSession } from '@/api/work/sign'
-import { listDormBuildings, listDormFloors, listDormRooms } from '@/api/work/dormcheck'
+import {
+  addSignSession,
+  getSignDormScopeOptions,
+  listSignDormFloors,
+  listSignDormRooms,
+  previewSignDormScope
+} from '@/api/work/sign'
 
 function pad(value) {
   return String(value).padStart(2, '0')
@@ -136,6 +189,13 @@ function formatDateTime(date) {
 export default {
   data() {
     return {
+      scopeTabs: [
+        { value: 'all', label: '全部' },
+        { value: 'class', label: '按班级' },
+        { value: 'building', label: '按楼栋' },
+        { value: 'room', label: '按宿舍' }
+      ],
+      scopeOptions: { classes: [], buildings: [] },
       buildingId: '',
       buildingName: '',
       floorId: '',
@@ -143,12 +203,18 @@ export default {
       floorOptions: [],
       roomOptions: [],
       selectedRooms: [],
+      scopePreview: null,
+      scopePreviewError: '',
+      previewTimer: null,
       form: {
         scene: 'dorm',
         sessionName: '',
         signType: 'code',
         signCode: '',
-        duration: 15
+        duration: 15,
+        dormScopeType: 'all',
+        dormClasses: [],
+        dormBuildings: []
       },
       submitting: false
     }
@@ -157,9 +223,21 @@ export default {
     selectedRoomIds() {
       return this.selectedRooms.map(room => room.roomId)
     },
+    scopeSummaryText() {
+      if (this.scopePreviewError) return this.scopePreviewError
+      if (!this.scopePreview) return ''
+      return '预计 ' + this.scopePreview.roomCount + ' 间宿舍、' +
+        this.scopePreview.studentCount + ' 名在住学生'
+    },
     modeNote() {
       if (this.form.signType === 'location') {
-        return '学生确认时校验其是否在所选楼栋的夜间考勤范围内。'
+        return '学生确认时按本人所在楼栋的夜间考勤中心校验定位。'
+      }
+      if (this.form.signType === 'gesture') {
+        return '系统随机下发一个手势，学生现场比出手势并拍照后确认本人在寝。'
+      }
+      if (this.form.signType === 'photo') {
+        return '学生现场拍照上传后确认本人在寝。'
       }
       if (this.form.signType === 'qr') {
         return '教师展示二维码，学生扫码后只确认本人；二维码仅本任务有效。'
@@ -170,25 +248,57 @@ export default {
   onLoad() {
     this.refreshCode()
     this.form.sessionName = '晚寝确认 ' + formatDateTime(new Date()).substring(0, 10)
-    this.loadBuildings()
+    this.loadScopeOptions()
+  },
+  onUnload() {
+    this.clearPreviewTimer()
   },
   methods: {
-    loadBuildings() {
-      listDormBuildings({}).then(res => {
-        this.buildingOptions = res.data || []
-      }).catch(() => {})
+    async loadScopeOptions() {
+      try {
+        const res = await getSignDormScopeOptions()
+        this.scopeOptions = res.data || { classes: [], buildings: [] }
+        this.buildingOptions = this.scopeOptions.buildings || []
+        if (this.buildingOptions.length) {
+          this.pickBuilding(this.buildingOptions[0])
+        }
+      } catch (e) {}
+    },
+    switchScope(scopeType) {
+      if (this.form.dormScopeType === scopeType) return
+      this.form.dormScopeType = scopeType
+      this.scopePreview = null
+      this.scopePreviewError = ''
+      if (scopeType === 'room' && this.buildingOptions.length && !this.buildingId) {
+        this.pickBuilding(this.buildingOptions[0])
+      }
+      this.refreshPreview()
+    },
+    toggleClass(bjdm) {
+      const index = this.form.dormClasses.indexOf(bjdm)
+      if (index >= 0) this.form.dormClasses.splice(index, 1)
+      else this.form.dormClasses.push(bjdm)
+      this.refreshPreview()
+    },
+    toggleBuilding(buildingId) {
+      const index = this.form.dormBuildings.indexOf(buildingId)
+      if (index >= 0) this.form.dormBuildings.splice(index, 1)
+      else this.form.dormBuildings.push(buildingId)
+      this.refreshPreview()
+    },
+    pickSignType(signType) {
+      this.form.signType = signType
+      this.refreshPreview()
     },
     pickBuilding(building) {
       const nextId = String(building.buildingId)
       if (this.buildingId === nextId) return
       this.buildingId = nextId
-      this.buildingName = building.label || ''
+      this.buildingName = building.label || building.buildingName || ''
       this.floorId = ''
       this.floorOptions = []
       this.roomOptions = []
-      this.selectedRooms = []
-      this.form.sessionName = (building.label || '宿舍') + '晚寝确认 ' + formatDateTime(new Date()).substring(0, 10)
-      listDormFloors(building.buildingId).then(res => {
+      listSignDormFloors(building.buildingId).then(res => {
         this.floorOptions = res.data || []
         if (this.floorOptions.length) this.pickFloor(this.floorOptions[0])
       }).catch(() => {})
@@ -196,7 +306,7 @@ export default {
     pickFloor(floor) {
       this.floorId = String(floor.floorId)
       this.roomOptions = []
-      listDormRooms(this.buildingId, floor.floorId).then(res => {
+      listSignDormRooms(this.buildingId, floor.floorId).then(res => {
         this.roomOptions = res.data || []
       }).catch(() => {})
     },
@@ -205,19 +315,76 @@ export default {
     },
     toggleRoom(room) {
       const index = this.selectedRooms.findIndex(item => String(item.roomId) === String(room.roomId))
-      if (index >= 0) this.selectedRooms.splice(index, 1)
-      else this.selectedRooms.push(room)
+      if (index >= 0) {
+        this.selectedRooms.splice(index, 1)
+      } else {
+        this.selectedRooms.push({
+          roomId: room.roomId,
+          label: (room.label || room.roomNo || room.roomId) +
+            (this.buildingName ? '·' + this.buildingName : '')
+        })
+      }
+      this.refreshPreview()
     },
     clearRooms() {
       this.selectedRooms = []
+      this.refreshPreview()
     },
     refreshCode() {
       this.form.signCode = String(Math.floor(1000 + Math.random() * 9000))
     },
+    scopePayload() {
+      return {
+        dormScopeType: this.form.dormScopeType,
+        dormClasses: this.form.dormClasses.join(','),
+        dormBuildings: this.form.dormBuildings.join(','),
+        dormRooms: this.selectedRoomIds.join(','),
+        startTime: formatDateTime(new Date())
+      }
+    },
+    refreshPreview() {
+      this.clearPreviewTimer()
+      this.scopePreviewError = ''
+      if (this.form.dormScopeType === 'class' && !this.form.dormClasses.length) {
+        this.scopePreview = null
+        return
+      }
+      if (this.form.dormScopeType === 'building' && !this.form.dormBuildings.length) {
+        this.scopePreview = null
+        return
+      }
+      if (this.form.dormScopeType === 'room' && !this.selectedRoomIds.length) {
+        this.scopePreview = null
+        return
+      }
+      this.previewTimer = setTimeout(async () => {
+        try {
+          const res = await previewSignDormScope(this.scopePayload())
+          this.scopePreview = res.data || null
+        } catch (e) {
+          this.scopePreview = null
+          this.scopePreviewError = (e && e.message) || '范围解析失败'
+        }
+      }, 300)
+    },
+    clearPreviewTimer() {
+      if (this.previewTimer) {
+        clearTimeout(this.previewTimer)
+        this.previewTimer = null
+      }
+    },
     submit() {
       if (this.submitting) return
-      if (!this.selectedRooms.length) {
-        uni.showToast({ title: '请选择晚寝确认房间', icon: 'none' })
+      if (this.form.dormScopeType === 'class' && !this.form.dormClasses.length) {
+        uni.showToast({ title: '请选择要晚寝点名的班级', icon: 'none' })
+        return
+      }
+      if (this.form.dormScopeType === 'building' && !this.form.dormBuildings.length) {
+        uni.showToast({ title: '请选择要晚寝点名的楼栋', icon: 'none' })
+        return
+      }
+      if (this.form.dormScopeType === 'room' && !this.selectedRooms.length) {
+        uni.showToast({ title: '请选择晚寝确认宿舍', icon: 'none' })
         return
       }
       if (this.form.signType === 'code' && !/^\d{4}$/.test(this.form.signCode)) {
@@ -235,8 +402,15 @@ export default {
         duration: this.form.duration,
         startTime: formatDateTime(now),
         endTime: formatDateTime(end),
+        dormScopeType: this.form.dormScopeType,
+        dormClasses: this.form.dormClasses.join(','),
+        dormBuildings: this.form.dormBuildings.join(','),
         dormRooms: this.selectedRoomIds.join(','),
-        classRoom: this.buildingName
+        classRoom: this.form.dormScopeType === 'all'
+          ? '全部管辖宿舍'
+          : this.form.dormScopeType === 'class'
+            ? '按班级'
+            : this.form.dormScopeType === 'building' ? '按楼栋' : '按宿舍'
       }).then(res => {
         uni.showToast({ title: '晚寝确认已发起', icon: 'success' })
         const sessionId = res.sessionId || (typeof res.data === 'number' ? res.data : null)
@@ -281,6 +455,47 @@ export default {
   font-size: 13px;
   color: #667085;
   margin: 12px 0 8px;
+}
+.scope-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.scope-tab {
+  text-align: center;
+  padding: 9px 4px;
+  border-radius: 8px;
+  background: #f3f5f9;
+  color: #5f6b7a;
+  font-size: 13px;
+}
+.scope-tab.active {
+  background: #4d68d8;
+  color: #ffffff;
+  font-weight: 600;
+}
+.scope-tip {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f7f9fd;
+  color: #7a8494;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.chip-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.scope-summary {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f0f6ff;
+  color: #415bc5;
+  font-size: 12px;
+  line-height: 1.6;
 }
 .chip-scroll {
   width: 100%;

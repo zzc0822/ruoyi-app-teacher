@@ -15,8 +15,17 @@
         <text class="ic-value">{{ session.className || session.bjdmList || session.bjdm || '-' }}</text>
       </view>
       <view class="ic-row" v-else>
-        <text class="ic-label">宿舍</text>
-        <text class="ic-value">{{ session.dormBuilding }} {{ session.dormFloor || '' }}</text>
+        <text class="ic-label">范围</text>
+        <text class="ic-value">{{ dormScopeText }}</text>
+      </view>
+      <view class="ic-row">
+        <text class="ic-label">方式</text>
+        <text class="ic-value">
+          {{ typeMap[session.signType] || session.signType || '-' }}
+          <text v-if="session.signType === 'gesture' && session.gestureLabel" class="gesture-label">
+            手势：{{ session.gestureLabel }}
+          </text>
+        </text>
       </view>
       <view class="ic-row" v-if="session.courseName">
         <text class="ic-label">课程</text>
@@ -143,12 +152,22 @@ export default {
       summary: null,
       filter: 'all',
       statusMap: { '0': '进行中', '1': '已结束', '2': '已取消' },
+      typeMap: { code: '口令点名', qr: '二维码点名', location: '定位签到', gesture: '图形签到', photo: '拍照签到' },
       refreshTimer: null,
     }
   },
   computed: {
     isDorm() {
       return this.session && this.session.scene === 'dorm'
+    },
+    dormScopeText() {
+      const session = this.session
+      if (!session) return '-'
+      const roomCount = session.dormRooms ? String(session.dormRooms).split(',').filter(Boolean).length : 0
+      if (session.dormScopeType === 'all') return '全部管辖宿舍 · ' + roomCount + '间'
+      if (session.dormScopeType === 'class') return '按班级 · ' + roomCount + '间'
+      if (session.dormScopeType === 'building') return '按楼栋 · ' + roomCount + '间'
+      return ((session.dormBuilding || '-') + ' ' + (session.dormFloor || '') + ' · ' + roomCount + '间').trim()
     },
     filteredStudents() {
       if (this.filter === 'unsigned') return this.studentList.filter(s => !s.signStatus || s.signStatus === 'unsigned')
@@ -282,6 +301,7 @@ export default {
 .ic-row { display: flex; align-items: center; margin-bottom: 4px; }
 .ic-label { font-size: 12px; color: #999; width: 50px; }
 .ic-value { font-size: 13px; color: #666; }
+.gesture-label { margin-left: 8px; padding: 1px 6px; border-radius: 8px; background: #fdf6ec; color: #b26900; }
 .ic-code { font-size: 18px; font-weight: 700; color: #409EFF; letter-spacing: 4px; }
 .qr-panel { margin-top: 12px; padding: 12px; background: #f7f9fc; border-radius: 8px; text-align: center; }
 .qr-image { width: 220px; height: 220px; display: block; margin: 0 auto 6px; }

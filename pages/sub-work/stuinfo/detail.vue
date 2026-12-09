@@ -255,6 +255,91 @@
         </template>
       </view>
 
+      <!-- 晚归记录 -->
+      <view v-if="showLateSection" class="info-card archive-card section-card">
+        <view class="section-title">晚归记录</view>
+        <view class="archive-overview">
+          <view class="archive-stat">
+            <text class="archive-stat-value">{{ lateSummary.totalCount || 0 }}</text>
+            <text class="archive-stat-label">晚归次数</text>
+          </view>
+          <view class="archive-stat">
+            <text class="archive-stat-value warning">{{ lateSummary.pendingCount || 0 }}</text>
+            <text class="archive-stat-label">待核实</text>
+          </view>
+          <view class="archive-stat">
+            <text class="archive-stat-value">{{ lateSummary.confirmedCount || 0 }}</text>
+            <text class="archive-stat-label">晚归属实</text>
+          </view>
+          <view class="archive-stat">
+            <text class="archive-stat-value">{{ lateSummary.historyCount || 0 }}</text>
+            <text class="archive-stat-label">历史晚归</text>
+          </view>
+        </view>
+        <view v-if="archiveLoading" class="archive-state">晚归记录加载中...</view>
+        <view v-else-if="archiveError" class="archive-state archive-state-error" @click="loadArchive(true)">{{ archiveError }}，点击重试</view>
+        <template v-else>
+          <view v-if="lateRecords.length" class="archive-section">
+            <text class="archive-section-title">晚归明细</text>
+            <view v-for="item in lateRecords" :key="item.id" class="archive-record">
+              <view class="record-head">
+                <text class="record-title">{{ lateTimeText(item) }} · {{ item.lateType || '其他' }}</text>
+                <text class="attendance-tag" :class="lateTone(item)">{{ lateVerifyText(item) }}</text>
+              </view>
+              <view class="record-meta">
+                <text v-if="lateRoomText(item)">{{ lateRoomText(item) }}</text>
+                <text v-if="item.followBy">跟踪教育 {{ item.followBy }}</text>
+              </view>
+              <view class="record-detail">{{ item.lateReason || '未填写原因' }}</view>
+              <view v-if="lateDeductText(item) !== '不扣分'" class="record-detail danger">{{ lateDeductText(item) }}</view>
+            </view>
+          </view>
+          <view v-else class="archive-state">暂无晚归记录</view>
+        </template>
+      </view>
+
+      <!-- 车辆登记 -->
+      <view v-if="showVehicleSection" class="info-card archive-card section-card">
+        <view class="section-title">车辆登记</view>
+        <view class="archive-overview">
+          <view class="archive-stat">
+            <text class="archive-stat-value">{{ vehicleSummary.totalCount || 0 }}</text>
+            <text class="archive-stat-label">登记车辆</text>
+          </view>
+          <view class="archive-stat">
+            <text class="archive-stat-value">{{ vehicleSummary.verifiedCount || 0 }}</text>
+            <text class="archive-stat-label">已通过</text>
+          </view>
+          <view class="archive-stat">
+            <text class="archive-stat-value warning">{{ vehicleSummary.pendingCount || 0 }}</text>
+            <text class="archive-stat-label">待核实</text>
+          </view>
+          <view class="archive-stat">
+            <text class="archive-stat-value danger">{{ vehicleSummary.rejectedCount || 0 }}</text>
+            <text class="archive-stat-label">已驳回</text>
+          </view>
+        </view>
+        <view v-if="archiveLoading" class="archive-state">车辆登记加载中...</view>
+        <view v-else-if="archiveError" class="archive-state archive-state-error" @click="loadArchive(true)">{{ archiveError }}，点击重试</view>
+        <template v-else>
+          <view v-if="vehicleRecords.length" class="archive-section">
+            <text class="archive-section-title">登记明细</text>
+            <view v-for="item in vehicleRecords" :key="item.id" class="archive-record">
+              <view class="record-head">
+                <text class="record-title">{{ vehicleTypeLabel(item.vehicleType) }} · {{ item.plateNo || '未填车牌' }}</text>
+                <text class="attendance-tag" :class="vehicleTone(item.verifyStatus)">{{ vehicleStatusLabel(item.verifyStatus) }}</text>
+              </view>
+              <view class="record-meta">
+                <text v-if="item.createTime">登记 {{ item.createTime }}</text>
+                <text v-if="item.verifyTime">核实 {{ item.verifyTime }}</text>
+              </view>
+              <view v-if="item.verifyRemark || item.applyReason" class="record-detail">{{ item.verifyRemark || item.applyReason }}</view>
+            </view>
+          </view>
+          <view v-else class="archive-state">暂无车辆登记记录</view>
+        </template>
+      </view>
+
       <!-- 上课出勤 -->
       <view v-if="showAttendanceSection" class="info-card archive-card section-card">
         <view class="section-title">上课出勤</view>
@@ -590,7 +675,8 @@ export default {
       if (this.archive && this.archive.fullAccess) {
         return [
           'profile.basic', 'profile.family', 'profile.personal', 'profile.bank',
-          'performance.dorm', 'performance.attendance', 'performance.academic',
+          'performance.dorm', 'performance.late', 'performance.vehicle',
+          'performance.attendance', 'performance.academic',
           'performance.aid', 'performance.growth'
         ]
       }
@@ -622,6 +708,14 @@ export default {
     showDormSection() {
       return this.activeView === 'performance' && this.viewModules.includes('performance.dorm')
     },
+    showLateSection() {
+      return this.activeView === 'performance'
+        && (this.viewModules.includes('performance.late') || this.viewModules.includes('performance.dorm'))
+    },
+    showVehicleSection() {
+      return this.activeView === 'performance'
+        && (this.viewModules.includes('performance.vehicle') || this.viewModules.includes('performance.dorm'))
+    },
     showAttendanceSection() {
       return this.activeView === 'performance' && this.viewModules.includes('performance.attendance')
     },
@@ -639,6 +733,18 @@ export default {
     },
     dormRecords() {
       return (this.archive && this.archive.dorm && this.archive.dorm.records) || []
+    },
+    lateSummary() {
+      return (this.archive && this.archive.late && this.archive.late.summary) || {}
+    },
+    lateRecords() {
+      return (this.archive && this.archive.late && this.archive.late.records) || []
+    },
+    vehicleSummary() {
+      return (this.archive && this.archive.vehicle && this.archive.vehicle.summary) || {}
+    },
+    vehicleRecords() {
+      return (this.archive && this.archive.vehicle && this.archive.vehicle.records) || []
     },
     attendanceSummary() {
       return (this.archive && this.archive.attendance && this.archive.attendance.summary) || {}
@@ -819,6 +925,52 @@ export default {
         passed: '整改通过',
         closed: '已关闭'
       }[status] || status || '-'
+    },
+    lateTimeText(row) {
+      if (!row) return '-'
+      return row.lateTime || row.lateDate || '-'
+    },
+    lateRoomText(row) {
+      if (!row) return ''
+      return [row.buildingName, row.roomNo].filter(v => v).join(' ')
+    },
+    lateVerifyText(row) {
+      if (!row) return '-'
+      if (row.recordStatus === '1' || row.verifyResult === '2') {
+        return '历史晚归'
+      }
+      if (row.verifyResult === '1') {
+        return '晚归属实'
+      }
+      return row.followTalkId ? '已核实' : '待核实'
+    },
+    lateTone(row) {
+      if (!row) return ''
+      if (row.recordStatus === '1' || row.verifyResult === '2') {
+        return 'danger'
+      }
+      if (row.verifyResult === '1') {
+        return 'success'
+      }
+      return 'warning'
+    },
+    lateDeductText(row) {
+      if (!row || row.recordStatus === '1' || row.verifyResult === '2') {
+        return '不扣分'
+      }
+      const points = Math.abs(Number(row.deductPoints || 0))
+      return points > 0 ? '扣 ' + points + ' 分' : '不扣分'
+    },
+    vehicleTypeLabel(type) {
+      return { motorcycle: '摩托车', electric_bike: '电动车', bicycle: '自行车', car: '汽车' }[type] || type || '-'
+    },
+    vehicleStatusLabel(status) {
+      return { pending: '待核实', verified: '已通过', rejected: '已驳回' }[status] || status || '-'
+    },
+    vehicleTone(status) {
+      if (status === 'verified') return 'success'
+      if (status === 'rejected') return 'danger'
+      return 'warning'
     },
     absentTypeText(type) {
       return { late: '迟到', early_leave: '早退', truant: '旷课', leave: '请假', absent: '缺勤' }[type] || '异常'
@@ -1308,6 +1460,11 @@ export default {
 .aid-status.danger {
   color: #b91c1c;
   background: #fee2e2;
+}
+
+.attendance-tag.success {
+  color: #15803d;
+  background: #dcfce7;
 }
 
 .aid-status.success {

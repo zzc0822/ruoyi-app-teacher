@@ -192,6 +192,7 @@ export default {
         phone: '学生手机确认',
         location: '楼栋定位点名',
         gesture: '指定手势照片',
+        photo: '现场拍照',
         location_gesture: '楼栋定位 + 指定手势照片'
       }
       return map[value] || value || '-'

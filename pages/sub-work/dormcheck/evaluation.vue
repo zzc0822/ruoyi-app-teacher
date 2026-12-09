@@ -229,7 +229,8 @@
                 {{ it.needPhoto === '1' ? '需拍照' : '' }}{{ it.needPhoto === '1' && it.needRectify === '1' ? ' · ' : '' }}{{ it.needRectify === '1' ? '要求整改' : '' }}
               </text>
             </view>
-            <text class="rubric-score">-{{ it.deductScore }}</text>
+            <text class="rubric-score" v-if="it.deductFlag !== '0'">-{{ it.deductScore }}</text>
+            <text class="rubric-score is-muted" v-else>不计分</text>
           </view>
         </view>
         <view class="empty-box" v-if="!rubricLoading && !rubricItems.length">
@@ -983,4 +984,5 @@ page {
   color: #dc2626;
   font-variant-numeric: tabular-nums;
 }
+.rubric-score.is-muted { color: #94a3b8; font-weight: 500; }
 </style>

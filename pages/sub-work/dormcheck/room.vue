@@ -139,7 +139,8 @@
           <view class="rp-item" v-for="d in (selectedRecord.deductionList || [])" :key="d.deductionId">
             <view class="rp-item-top">
               <text class="rp-item-name">{{ d.itemName }}</text>
-              <text class="rp-item-score">-{{ d.deductScore }}</text>
+              <text class="rp-item-score" v-if="Number(d.deductScore) > 0">-{{ d.deductScore }}</text>
+              <text class="rp-item-score is-muted" v-else>不计分</text>
             </view>
             <text class="rp-item-desc" v-if="d.description">{{ d.description }}</text>
             <text class="rp-item-desc" v-if="d.involveNames">涉及：{{ d.involveNames }}</text>
@@ -659,6 +660,7 @@ export default {
 .rp-item-top { display: flex; align-items: center; justify-content: space-between; }
 .rp-item-name { font-size: 24rpx; font-weight: 600; color: #1e293b; }
 .rp-item-score { font-size: 24rpx; font-weight: 700; color: #dc2626; }
+.rp-item-score.is-muted { color: #94a3b8; font-weight: 500; }
 .rp-item-desc { display: block; margin-top: 4rpx; font-size: 21rpx; color: #64748b; }
 .rp-photos { display: flex; gap: 8rpx; margin-top: 8rpx; }
 .rp-photo { width: 100rpx; height: 100rpx; border-radius: 8rpx; }

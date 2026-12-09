@@ -639,7 +639,7 @@
             </view>
             <view class="dp-archive-main">
               <text class="dp-archive-title">学生完整档案</text>
-              <text class="dp-archive-sub">基本信息 · 宿舍检查 · 上课出勤 · 奖助学金 · 成长记录</text>
+              <text class="dp-archive-sub">基本信息 · 宿舍检查 · 晚归 · 车辆 · 上课出勤 · 奖助学金</text>
             </view>
             <uni-icons type="right" size="16" color="#94a3b8"></uni-icons>
           </view>
